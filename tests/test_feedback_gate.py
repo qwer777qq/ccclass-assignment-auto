@@ -274,6 +274,43 @@ def test_t19_nayeon_style_prompt_and_opening():
     assert "opening" in gate(bad).reasons
 
 
+def test_t20_memo_leak_blocked():
+    dup = fb_text().replace("━━━━ 아래부터 복사해서 보내세요 ━━━━\n\n", "━━━━ 아래부터 복사해서 보내세요 ━━━━\n\n━━━━ 아래부터 복사해서 보내세요 ━━━━\n", 1)
+    fb = parse_feedback(dup)
+    assert fb.message.startswith("홍길동님,")
+    assert gate(dup).passed
+    leak = fb_text(extra="발송 판정: 바로 발송 가능\n")
+    assert "memo_leak" in gate(leak).reasons
+
+
+def test_t21_target_length_and_multi_blog_rule():
+    p = build_prompt(make_input(), "지침", RULES)
+    assert "목표 분량 약 800자" in p
+    assert "블로그 주소가 서로 다른 것만으로 '확인 후 발송'으로 정하지 말 것" in p
+    rin_q = make_input(request_text="링크는 몇 개가 좋을까요?\n제목에 숫자를 넣어도 되나요?")
+    assert "목표 분량 약 1100자" in build_prompt(rin_q, "지침", RULES)
+
+
+def test_prompt_shows_link_kind():
+    from dataclasses import replace as _r
+    post = _r(POST, links=("https://naver.me/AAA",), link_targets=(("https://naver.me/AAA", "쇼핑커넥트"),))
+    p = build_prompt(make_input(post=post), "지침", RULES)
+    assert "https://naver.me/AAA (→ 쇼핑커넥트)" in p
+
+
+def test_t22_coach_check_request_blocks_auto_and_caps():
+    from lms_review.feedback import length_limits
+    rin = make_input()
+    ask = parse_feedback(fb_text().replace("확인할 것: 없음", "확인할 것: 글3 맨 위 수수료 안내가 보이는지 확인해 주세요."))
+    assert decide_disposition(ask, run_gate(ask, rin, RULES), []) == "needs_review"
+    info = parse_feedback(fb_text().replace("확인할 것: 없음", "확인할 것: 사진은 볼 수 없어 출처를 확인하지 못했습니다."))
+    assert decide_disposition(info, run_gate(info, rin, RULES), []) == "auto_approve"
+    assert length_limits(RULES, 10, 0)[1] == 1600
+    sub = Submission("1001", "59", "블로그", "2", "홍길동", (LINK,) * 10, "", "")
+    p = build_prompt(ReviewInput(sub, tuple(PostResult(LINK, POST) for _ in range(10)), {LINK.url: EVID}), "지침", RULES)
+    assert "목표 분량 약 1100자" in p
+
+
 # ---------- T15 ----------
 def test_t15_disposition_table():
     rin = make_input()

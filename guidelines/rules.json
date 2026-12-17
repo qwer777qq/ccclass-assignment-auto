@@ -34,7 +34,12 @@
     "max": 1000,
     "extra_per_additional_post": 150,
     "extra_per_question": 250,
-    "_comment": "공백 정리 후 글자 수. 나연님 승인 피드백 69건 실측(중앙값 775, 글 1편 665~844) — 2026-12-17 사용자 결정"
+    "_comment": "공백 정리 후 글자 수. 나연님 승인 피드백 69건 실측(중앙값 775, 글 1편 665~844) — 2026-12-17 사용자 결정",
+    "target": 800,
+    "target_per_additional_post": 100,
+    "target_per_question": 150,
+    "max_total": 1600,
+    "target_max": 1100
   },
   "quote_min_chars": 15,
   "hold_keywords": {

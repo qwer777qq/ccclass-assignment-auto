@@ -83,6 +83,12 @@ URL 정규화, HTML 파싱, 성공/실패 판정을 fixture로 검증한다. 실
 - **Setup**: `.se-main-container` 앞에 `.se-line-banner .se-shopping-connect-line-banner p` 배너.
 - **Expected**: `post.notices`에 배너 문장. 프롬프트의 글 정보에 "네이버 자동 안내(글 맨 위)"로 그 문장이 들어감.
 
+### T10-3. 단축 주소(naver.me) 목적지·링크 종류 (실측 2026-12-17, 과제 7459·7556)
+
+- **근거**: 본문의 naver.me 단축 주소가 쇼핑커넥트인지 몰라 '확인 후 발송' 2건. 실제로는 둘 다 brandconnect.naver.com/affiliates(쇼핑커넥트)로 307 이동.
+- **Run**: `classify_link(url)`, `resolve_short_links(post, head_fn)` (head_fn은 가짜).
+- **Expected**: brandconnect.naver.com/affiliates → "쇼핑커넥트", smartstore.naver.com·brand.naver.com 상품 → "일반 스토어 상품", naver.me → 목적지로 분류. 목적지를 못 얻으면 "확인 못 함". 요청 실패가 본문 확보를 실패시키지 않음. 프롬프트 본문 링크에 "→ 쇼핑커넥트" 표시.
+
 ### T11. (live) 실제 과제 링크
 
 - **Setup**: 공개 테스트 글 링크, `-m live`.

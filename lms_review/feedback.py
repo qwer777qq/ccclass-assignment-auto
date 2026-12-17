@@ -9,7 +9,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from .apis import Evidence
-from .blog import BlogPost, BodyFetchFailed, UnsupportedSource
+from .blog import BlogPost, BodyFetchFailed, UnsupportedSource, classify_link
 from .models import BlogLink, Submission
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -45,7 +45,7 @@ def measure_length(msg: str) -> int:
 def length_limits(rules: dict, n_posts: int, n_questions: int) -> tuple[int, int]:
     L = rules["length"]
     hi = L["max"] + L["extra_per_additional_post"] * (max(1, n_posts) - 1) + L.get("extra_per_question", 0) * n_questions
-    return L["min"], hi
+    return L["min"], min(hi, L.get("max_total", hi))
 
 
 # ---------- 입력·출력 타입 ----------
@@ -104,6 +104,8 @@ def parse_feedback(text: str) -> Feedback:
     if not m:
         return Feedback("", "", "", text, parse_ok=False)
     memo, message = text[: m.start()], text[m.end():].strip()
+    # LLM이 구분선을 두 번 쓴 경우 발송본 맨 앞의 중복 구분선을 지운다 (실측 7459)
+    message = re.sub(r"^(?:.*아래부터 복사해서 보내세요.*\n?\s*)+", "", message).strip()
 
     def field_of(label):
         f = re.search(rf"{label}\s*[:：]\s*(.+)", memo)
@@ -184,6 +186,9 @@ def run_gate(fb: Feedback, rin: ReviewInput, rules: dict) -> GateResult:
     msg = fb.message
     if not fb.parse_ok:
         reasons.append("parse_failed")
+    if re.search(r"아래부터 복사해서 보내세요|\[코치 메모\]|^\s*(발송 판정|확인할 것|질문 답변)\s*[:：]", msg, re.M):
+        reasons.append("memo_leak")
+        details.append("발송본 안에 코치 메모·구분선이 들어갔다. 발송본에는 학생에게 보낼 글만 쓸 것")
 
     for ph in rules["banned_phrases"]:
         if ph.lower() in msg.lower():
@@ -270,10 +275,15 @@ def run_gate(fb: Feedback, rin: ReviewInput, rules: dict) -> GateResult:
     return GateResult(not reasons, tuple(reasons), tuple(details))
 
 
+COACH_CHECK_REQUEST = re.compile(r"확인해\s*주세요|봐\s*주세요|확인이\s*필요|확인\s*부탁|확인\s*후\s*(발송|보내)")
+
+
 def decide_disposition(fb: Feedback | None, gate: GateResult | None, holds) -> str:
     if holds or (fb and "보류" in fb.verdict):
         return "hold"
     if fb is None or gate is None or not gate.passed or fb.verdict != SEND_NOW:
+        return "needs_review"
+    if COACH_CHECK_REQUEST.search(fb.check or ""):  # 메모에서 코치 확인을 요청했으면 사람이 본다 (실측 7459)
         return "needs_review"
     return "auto_approve"
 
@@ -286,7 +296,11 @@ def _post_section(i: int, pr: PostResult, ev: Evidence | None) -> str:
     for n in getattr(p, "notices", ()):
         lines.append(f"네이버 자동 안내(글 맨 위): {n}")
     if p.links:
-        lines.append("본문 링크: " + ", ".join(p.links[:10]))
+        kinds = dict(getattr(p, "link_targets", ()))
+        for l in p.links:
+            if l not in kinds and classify_link(l) != "기타":
+                kinds[l] = classify_link(l)
+        lines.append("본문 링크: " + ", ".join(f"{l} (→ {kinds[l]})" if l in kinds else l for l in p.links[:10]))
     lines.append("본문:")
     body, used = [], 0
     for b in p.blocks:
@@ -313,6 +327,10 @@ def build_prompt(rin: ReviewInput, guideline: str, rules: dict, retry_reasons=()
     s = rin.submission
     nq = count_questions(s.request_text)
     lo, hi = length_limits(rules, len(rin.fetched), nq)
+    L = rules["length"]
+    target = L.get("target", 800) + L.get("target_per_additional_post", 100) * (max(1, len(rin.fetched)) - 1) \
+        + L.get("target_per_question", 150) * nq
+    target = min(target, L.get("target_max", target))
     homefeed = any(p.link.type_hint == HOMEFEED for p in rin.fetched)
     t1, t2, t3 = rules["section_titles"]
     m1, m2, m3 = rules["action_marks"]
@@ -337,10 +355,11 @@ def build_prompt(rin: ReviewInput, guideline: str, rules: dict, retry_reasons=()
 - 'AI'는 'AI가 정리했어도 발행 전 공식 안내를 확인해 주세요'처럼 발행 전 확인이나 AI 활용 표시 안내에만 쓴다.
 {"- 홈판형 글이 있다: 도입(첫 부분)과 대표 사진에 대해 각각 한 문장씩 꼭 말할 것." if homefeed else ""}
 - 쇼핑커넥트 글은 '네이버 자동 안내(글 맨 위)'가 있으면 수수료 안내가 된 것으로 본다.
-- 발송본 분량: 빈 줄을 뺀 글자 수 {lo}~{hi}자.
+- 발송본 분량: 빈 줄을 뺀 글자 수 {lo}~{hi}자. 목표 분량 약 {target}자(나연님 실제 피드백 길이).
 - 별표(**), 우물정(#), 표(|), 인용 기호(>), 이모지 섹션 제목 금지.
 - 사진은 볼 수 없다. 사진 내용을 평가하지 말고 필요하면 코치 메모 '확인할 것'에만 적는다. 사진을 보지 못한 것만으로 '확인 후 발송'으로 정하지 말 것(홈판형 글은 대표 사진이 핵심이므로 예외).
-- '확인 후 발송'은 코치가 실제로 확인해야 바뀌는 사안(다른 사람 블로그 의심, 노출 급감 호소, 불러오지 못한 글, 링크 종류 판단 불가 등)에만 쓴다.
+- 수강생은 블로그를 여러 개 운영할 수 있다. 블로그 주소가 서로 다른 것만으로 '확인 후 발송'으로 정하지 말 것.
+- '확인 후 발송'은 코치가 실제로 확인해야 바뀌는 사안(노출 급감 호소, 불러오지 못한 글, 링크 종류 판단 불가 등)에만 쓴다.
 - 불러오지 못한 글은 발송본에서 언급하지 말고 코치 메모 '확인할 것'에만 적을 것. 이 경우 발송 판정은 "확인 후 발송".
 
 ## 출력 형식 (이것만 출력. 앞뒤 설명·코드블록 금지)

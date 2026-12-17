@@ -154,6 +154,27 @@ def test_t10_2_naver_disclosure_banner():
     assert post.notices == (banner,)
 
 
+def test_t10_3_short_link_targets():
+    from lms_review.blog import BlogPost, classify_link, resolve_short_links
+    assert classify_link("https://brandconnect.naver.com/affiliates/1?channelProductNo=2") == "쇼핑커넥트"
+    assert classify_link("https://smartstore.naver.com/shop/products/1?x=1") == "일반 스토어 상품"
+    assert classify_link("https://brand.naver.com/b/products/1") == "일반 스토어 상품"
+    assert classify_link("https://www.cgv.co.kr/") == "기타"
+    post = BlogPost("b", "1", "t", (), (), ("https://naver.me/AAA", "https://naver.me/BBB", "https://www.cgv.co.kr/"))
+    dest = {"https://naver.me/AAA": "https://brandconnect.naver.com/affiliates/9?channelProductNo=1"}
+
+    def head(u):
+        if u == "https://naver.me/BBB":
+            raise TimeoutError()
+        return dest.get(u)
+    out = resolve_short_links(post, head)
+    targets = dict(out.link_targets)
+    assert targets["https://naver.me/AAA"] == "쇼핑커넥트"
+    assert targets["https://naver.me/BBB"] == "확인 못 함"
+    assert "https://www.cgv.co.kr/" not in targets
+    assert out.links == post.links
+
+
 @pytest.mark.live
 def test_t11_live_real_submissions():
     """실제 검토대기 과제 링크 5개로 본문 확보. 제목·본문은 사람이 CLI 출력으로 대조."""

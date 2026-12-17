@@ -47,6 +47,7 @@ class BlogPost:
     links: tuple[str, ...]
     published: str = ""
     notices: tuple[str, ...] = ()  # 네이버가 본문 밖에 자동 표시하는 안내(쇼핑커넥트 수수료 배너 등)
+    link_targets: tuple[tuple[str, str], ...] = ()  # (단축 주소, 링크 종류) — resolve_short_links가 채움
 
     @property
     def image_count(self) -> int:
@@ -253,3 +254,43 @@ def playwright_fetch(url: str) -> tuple[int, str]:
             return (resp.status if resp else 0), pg.content()
         finally:
             b.close()
+
+
+# ---------- 링크 종류 (순수) + 단축 주소 풀기 (head_fn 주입) ----------
+SHORT_LINK = re.compile(r"^https?://naver\.me/", re.I)
+
+
+def classify_link(url: str) -> str:
+    u = (url or "").lower()
+    if "brandconnect.naver.com/affiliates" in u:
+        return "쇼핑커넥트"
+    if re.search(r"(smartstore|brand)\.naver\.com/[^/]+/products/", u):
+        return "일반 스토어 상품"
+    return "기타"
+
+
+def resolve_short_links(post: BlogPost, head_fn) -> BlogPost:
+    """naver.me 단축 주소의 목적지를 head_fn(url) → 목적지 URL|None 으로 얻어 링크 종류를 붙인다.
+
+    요청 실패는 '확인 못 함'으로 남길 뿐 본문 확보 결과를 바꾸지 않는다.
+    """
+    targets = []
+    for link in post.links:
+        if not SHORT_LINK.match(link):
+            continue
+        try:
+            dest = head_fn(link)
+        except Exception:
+            dest = None
+        targets.append((link, classify_link(dest) if dest else "확인 못 함"))
+    from dataclasses import replace as _replace
+    return _replace(post, link_targets=tuple(targets))
+
+
+def requests_head_location(url: str) -> str | None:
+    """단축 주소의 이동 목적지(Location). 따라가지 않고 한 번만 묻는다."""
+    import requests
+
+    _throttle()
+    r = requests.head(url, allow_redirects=False, timeout=10, headers={"User-Agent": MOBILE_UA})
+    return r.headers.get("Location") if 300 <= r.status_code < 400 else None

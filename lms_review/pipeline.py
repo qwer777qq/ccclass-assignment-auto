@@ -7,7 +7,8 @@ from pathlib import Path
 from dotenv import dotenv_values
 
 from .apis import ApiClients, KST, gather_evidence, load_api_config
-from .blog import BlogPost, fetch_blog_post, playwright_fetch, requests_fetch
+from .blog import (BlogPost, fetch_blog_post, playwright_fetch, requests_fetch, requests_head_location,
+                   resolve_short_links)
 from .collect import collect_pending
 from .config import load_lms_config
 from .feedback import PostResult, ReviewInput, ReviewOutcome, build_prompt, load_guideline, load_rules, review_submission
@@ -26,6 +27,8 @@ def build_review_input(sub: Submission, api: ApiClients) -> ReviewInput:
     posts, evidence = [], {}
     for link in sub.blog_links:
         r = fetch_blog_post(link.url, requests_fetch, playwright_fetch)
+        if isinstance(r, BlogPost):
+            r = resolve_short_links(r, requests_head_location)
         posts.append(PostResult(link, r))
         if isinstance(r, BlogPost):
             evidence[link.url] = gather_evidence(api, extract_keyword_candidates(r))
