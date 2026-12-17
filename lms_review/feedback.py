@@ -302,15 +302,7 @@ def _post_section(i: int, pr: PostResult, ev: Evidence | None) -> str:
                 kinds[l] = classify_link(l)
         lines.append("본문 링크: " + ", ".join(f"{l} (→ {kinds[l]})" if l in kinds else l for l in p.links[:10]))
     lines.append("본문:")
-    body, used = [], 0
-    for b in p.blocks:
-        t = {"image": f"(사진) {b.text}", "product": f"(쇼핑커넥트 상품 카드) {b.text} → {b.src}"}.get(b.kind, f"({b.kind}) {b.text}")
-        used += len(t)
-        if used > 7000:
-            body.append("(이하 생략)")
-            break
-        body.append(t)
-    lines += body
+    lines += render_body(p.blocks)
     if ev is not None:
         lines.append("검색 근거표 (조회 시각 " + (ev.checked_at or "?") + "):")
         for r in ev.rows:
@@ -321,6 +313,31 @@ def _post_section(i: int, pr: PostResult, ev: Evidence | None) -> str:
         if ev.warnings:
             lines.append("근거 경고: " + ", ".join(ev.warnings))
     return "\n".join(lines)
+
+
+BODY_PROMPT_LIMIT = 12000
+
+
+def _block_line(b) -> str:
+    return {"image": f"(사진) {b.text}", "product": f"(쇼핑커넥트 상품 카드) {b.text} → {b.src}"}.get(b.kind, f"({b.kind}) {b.text}")
+
+
+def render_body(blocks, limit: int = BODY_PROMPT_LIMIT) -> list[str]:
+    """본문 블록을 프롬프트 줄로. 한도를 넘으면 글자 수를 밝혀 생략하되 상품 카드는 끝까지 남긴다."""
+    out, used, cut = [], 0, 0
+    for b in blocks:
+        t = _block_line(b)
+        if cut or used + len(t) > limit:
+            if b.kind == "product":
+                out.append(t)
+            else:
+                cut += len(b.text)
+            continue
+        used += len(t)
+        out.append(t)
+    if cut:
+        out.append(f"(프롬프트 분량 때문에 본문 약 {cut}자를 여기서 줄였다. 수강생 글은 끝까지 정상 수집됐고 상품 카드는 모두 위에 있다. 본문이 빠졌다고 판단하지 말 것)")
+    return out
 
 
 def build_prompt(rin: ReviewInput, guideline: str, rules: dict, retry_reasons=()) -> str:

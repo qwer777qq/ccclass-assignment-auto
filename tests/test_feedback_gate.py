@@ -361,3 +361,15 @@ def test_live_one_real_submission():
     out = review_one_live()
     print(out.text_for_coach[:400])
     assert out.disposition in ("auto_approve", "needs_review", "hold")
+
+
+def test_t23_long_body_keeps_products_and_says_not_missing():
+    from lms_review.feedback import render_body
+    blocks = [Block("text", "가" * 100) for _ in range(5)] + [Block("product", "상품A", "https://brandconnect.naver.com/affiliates/1")] \
+        + [Block("text", "나" * 100)] + [Block("product", "상품B", "https://brandconnect.naver.com/affiliates/2")]
+    out = render_body(blocks, limit=350)
+    joined = "\n".join(out)
+    assert "상품A" in joined and "상품B" in joined
+    assert "본문이 빠졌다고 판단하지 말 것" in out[-1] and "이하 생략" not in joined
+    assert "약 300자" in out[-1]
+    assert not any("판단하지 말 것" in l for l in render_body(blocks[:2], limit=350))
