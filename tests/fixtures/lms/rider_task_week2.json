@@ -1,0 +1,12 @@
+{
+  "mallId": "qrssaw002",
+  "shopNo": "1",
+  "data": {"rider_id": "8", "week": "2"},
+  "tasks": [
+    {"id": "59", "rider_id": "8", "title": "1️⃣ 검색형 블로그&쇼핑커넥트 블로그 (필수⭕)", "description": "", "week": "2", "deadline": "2026-12-14 23:59:59", "active_deadline": "Y", "task_type": "필수", "task_item": "[\"text\"]", "statistics": {"total_students": "368", "submitted_count": "43", "graded_count": "27"}},
+    {"id": "60", "rider_id": "8", "title": "피드백 요청 및 질문 내용 (선택)", "description": "", "week": "2", "deadline": "2026-12-14 23:59:59", "active_deadline": "Y", "task_type": "선택", "task_item": "[\"text\"]", "statistics": {"total_students": "368", "submitted_count": "23", "graded_count": "0"}},
+    {"id": "61", "rider_id": "8", "title": "2️⃣ 홈판형 블로그 (선택)", "description": "", "week": "2", "deadline": "2026-12-14 23:59:59", "active_deadline": "Y", "task_type": "선택", "task_item": "[\"text\",\"link\"]", "statistics": {"total_students": "368", "submitted_count": "21", "graded_count": "0"}},
+    {"id": "62", "rider_id": "8", "title": "쓰레드 프로필 주소 (선택)", "description": "", "week": "2", "deadline": "2026-12-14 23:59:59", "active_deadline": "Y", "task_type": "선택", "task_item": "[\"text\",\"link\"]", "statistics": {"total_students": "368", "submitted_count": "17", "graded_count": "0"}},
+    {"id": "63", "rider_id": "8", "title": "과제 체크리스트", "description": "", "week": "2", "deadline": "2026-12-14 23:59:59", "active_deadline": "Y", "task_type": "선택", "task_item": "[\"checklist\"]", "statistics": {"total_students": "368", "submitted_count": "15", "graded_count": "0"}}
+  ]
+}

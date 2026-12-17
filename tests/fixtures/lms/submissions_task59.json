@@ -1,0 +1,17 @@
+{
+  "mallId": "qrssaw002",
+  "shopNo": "1",
+  "rider_id": "8",
+  "week": "2",
+  "id": "59",
+  "students": [
+    {"id": "s1", "rider_id": "8", "member_id": "member_a", "user_name": "가수강", "user_email": "a@example.com"},
+    {"id": "s2", "rider_id": "8", "member_id": "member_b", "user_name": "나수강", "user_email": "b@example.com"}
+  ],
+  "submissions": [
+    {"id": "1001", "task_id": "59", "student_id": "s1", "submit_content": "{\"text\":\"검색형 : https:\\/\\/blog.naver.com\\/aaa\\/111\\r\\n쇼핑커넥트형 : https:\\/\\/blog.naver.com\\/aaa\\/222\",\"file\":[]}", "message": null, "status": "검토대기", "manager_id": null, "created_at": "2026-12-13 10:00:00", "member_id": "member_a", "title": "1️⃣ 검색형 블로그&쇼핑커넥트 블로그 (필수⭕)", "week": "2", "deadline": "2026-12-14 23:59:59", "task_type": "필수", "task_item": "[\"text\"]", "user_name": "가수강", "user_email": "a@example.com", "manager_name": null},
+    {"id": "1002", "task_id": "59", "student_id": "s2", "submit_content": "{\"text\":\"https:\\/\\/blog.naver.com\\/bbb\\/333 쇼핑커넥트 블로그\\r\\nhttps:\\/\\/m.blog.naver.com\\/bbb\\/444 검색형 블로그\\r\\n\\r\\n상품 링크 개수가 궁금합니다.\",\"file\":[]}", "message": null, "status": "검토대기", "manager_id": null, "created_at": "2026-12-13 11:00:00", "member_id": "member_b", "title": "1️⃣ 검색형 블로그&쇼핑커넥트 블로그 (필수⭕)", "week": "2", "deadline": "2026-12-14 23:59:59", "task_type": "필수", "task_item": "[\"text\"]", "user_name": "나수강", "user_email": "b@example.com", "manager_name": null},
+    {"id": "1003", "task_id": "59", "student_id": "s3", "submit_content": "{\"text\":\"https:\\/\\/blog.naver.com\\/ccc\\/555\",\"file\":[]}", "message": "<p>좋아요</p>", "status": "승인", "manager_id": "coach1", "created_at": "2026-12-12 09:00:00", "member_id": "member_c", "title": "1️⃣ 검색형 블로그&쇼핑커넥트 블로그 (필수⭕)", "week": "2", "deadline": "2026-12-14 23:59:59", "task_type": "필수", "task_item": "[\"text\"]", "user_name": "다수강", "user_email": "c@example.com", "manager_name": "코치"}
+  ],
+  "statistics": {"total_students": "368", "submitted_count": "3", "graded_count": "1"}
+}

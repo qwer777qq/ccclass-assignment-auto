@@ -1,0 +1,18 @@
+{
+  "mallId": "qrssaw002",
+  "shopNo": "1",
+  "products": [
+    {
+      "id": "1",
+      "product_no": "10",
+      "product_name": "테스트 챌린지",
+      "riders": [
+        {"id": "1", "title": "11기", "start_date": "2026-08-31", "end_date": "2026-10-04", "count_student": "5"},
+        {"id": "3", "title": "12기", "start_date": "2026-08-10", "end_date": "2026-09-06", "count_student": "1"},
+        {"id": "5", "title": "15기", "start_date": "2026-09-21", "end_date": "2026-10-25", "count_student": "982"},
+        {"id": "8", "title": "16기", "start_date": "2026-11-23", "end_date": "2026-12-28", "count_student": "368"},
+        {"id": "9", "title": "17기", "start_date": "2027-01-18", "end_date": "2027-02-21", "count_student": "57"}
+      ]
+    }
+  ]
+}

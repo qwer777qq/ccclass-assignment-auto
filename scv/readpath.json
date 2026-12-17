@@ -1,0 +1,10 @@
+{
+  "version": 2,
+  "updated_at": "2026-12-16T08:52:25Z",
+  "files": {
+    "scv/raw/stale/20261216-lms-auto-review-requirements.md": { "size": 4906, "mtime": "2026-12-16T08:48:23Z" }
+  },
+  "ref_docs": {
+    "scv/raw/stale/20261216-lms-auto-review-requirements.md": { "slugs": ["20261216-cameron-champ-lms-collect-pending", "20261216-cameron-champ-blog-body-fetch", "20261216-cameron-champ-api-fact-title-check", "20261216-cameron-champ-feedback-generate-gate", "20261216-cameron-champ-lms-submit-approve"], "ref_commit": "", "consumed_at": "2026-12-16T08:52:24Z", "origin": "scv/raw/20261216-lms-auto-review-requirements.md" }
+  }
+}

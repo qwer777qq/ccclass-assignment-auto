@@ -1,0 +1,15 @@
+[project]
+name = "lms-review"
+version = "0.1.0"
+description = "챌린지클래스 LMS 블로그 과제 자동검사"
+requires-python = ">=3.11"
+dependencies = ["requests>=2.31", "python-dotenv>=1.0", "beautifulsoup4>=4.12", "playwright>=1.40"]
+
+[project.optional-dependencies]
+dev = ["pytest>=8"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+markers = ["live: 실제 LMS/외부 API에 접속 (기본 제외, -m live 로 실행)"]
+addopts = "-m 'not live'"

@@ -1,0 +1,10 @@
+.env
+.env.*
+!.env.example
+data/
+__pycache__/
+.pytest_cache/
+나연님과의카카오톡대화.txt
+.claude/settings.local.json
+*.egg-info/
+scv/journal/
