@@ -28,6 +28,26 @@ def load_guideline(path: Path | None = None) -> str:
     return Path(path or GUIDELINE_FILE).read_text(encoding="utf-8")
 
 
+def load_style_examples(rules: dict) -> list[str]:
+    out = []
+    for rel in rules.get("style_examples", ()):
+        f = RULES_FILE.parent / rel
+        if f.exists():
+            out.append(f.read_text(encoding="utf-8").strip())
+    return out
+
+
+def measure_length(msg: str) -> int:
+    """공백 정리 후 글자 수(빈 줄·줄 앞뒤 공백 제외) — LMS 화면 문단 간격과 무관하게 잰다."""
+    return len(re.sub(r"\s*\n\s*", "\n", msg or "").strip())
+
+
+def length_limits(rules: dict, n_posts: int, n_questions: int) -> tuple[int, int]:
+    L = rules["length"]
+    hi = L["max"] + L["extra_per_additional_post"] * (max(1, n_posts) - 1) + L.get("extra_per_question", 0) * n_questions
+    return L["min"], hi
+
+
 # ---------- 입력·출력 타입 ----------
 @dataclass(frozen=True)
 class PostResult:
@@ -57,6 +77,7 @@ class Feedback:
     check: str
     message: str
     parse_ok: bool = True
+    answers: tuple[str, ...] = ()  # 메모 "질문 답변:" — 질문 답을 담은 2번 섹션 소제목들
 
 
 @dataclass(frozen=True)
@@ -88,7 +109,8 @@ def parse_feedback(text: str) -> Feedback:
         f = re.search(rf"{label}\s*[:：]\s*(.+)", memo)
         return f.group(1).strip() if f else ""
 
-    return Feedback(field_of("발송 판정"), field_of("글 유형"), field_of("확인할 것"), message)
+    answers = tuple(a.strip() for a in re.split(r"\s*/\s*", field_of("질문 답변")) if a.strip())
+    return Feedback(field_of("발송 판정"), field_of("글 유형"), field_of("확인할 것"), message, answers=answers)
 
 
 # ---------- 분류·보류 (순수) ----------
@@ -117,7 +139,8 @@ def detect_hold_reasons(rin: ReviewInput, rules: dict) -> list[str]:
 
 
 # ---------- 게이트 (순수) ----------
-QUOTE_RE = re.compile(r"[「‘'“\"]([^「」‘’'“”\"\n]+)[」’'”\"]")
+# 본문 인용으로 보는 따옴표: 「」 “” "" ''. ‘’는 나연님처럼 제안 문구용이라 검사하지 않는다.
+QUOTE_RE = re.compile(r"[「'“\"]([^「」'“”\"\n]+)[」'”\"]")
 NUM_RE = re.compile(r"\d[\d,]*")
 QUESTION_HINT = re.compile(r"\?|？|궁금|알고 ?싶|(까요|나요|가요|되나요|있나요|습니까|할지|일지)\s*$")
 
@@ -188,23 +211,29 @@ def run_gate(fb: Feedback, rin: ReviewInput, rules: dict) -> GateResult:
         if m:
             reasons.append(f"guarantee:{m.group(0)}")
 
-    L = rules["length"]
-    n_posts = max(1, len(rin.fetched))
-    hi = (L["max_homefeed"] if _is_homefeed(fb, rin) else L["max"]) + L["extra_per_additional_post"] * (n_posts - 1)
-    if not (L["min"] <= len(msg) <= hi):
-        reasons.append(f"length:{len(msg)}(허용 {L['min']}~{hi})")
+    nq = count_questions(rin.submission.request_text)
+    lo, hi = length_limits(rules, len(rin.fetched), nq)
+    n = measure_length(msg)
+    if not (lo <= n <= hi):
+        reasons.append(f"length:{n}(허용 {lo}~{hi})")
+        details.append(f"발송본 분량 {n}자 → {lo}~{hi}자로 맞출 것")
 
-    idx = [msg.find(k) for k in ("🎯 1.", "🔍 2.", "🚀 3.")]
+    titles = rules["section_titles"]
+    idx = [msg.find(k) for k in titles]
     if -1 in idx or idx != sorted(idx):
         reasons.append("section_order")
+    sec3 = msg.find(titles[-1])
+    marks = [msg.find(m, max(sec3, 0)) for m in rules["action_marks"]]
+    if sec3 < 0 or -1 in marks or marks != sorted(marks):
+        reasons.append("action_items")
+
+    name = rin.submission.student_name
+    if name and not msg.lstrip().startswith(f"{name}님,"):
+        reasons.append("opening")
 
     if _is_homefeed(fb, rin):
-        if not all(k in msg for k in ("공감형", "궁금증형", "경험형")):
-            reasons.append("homefeed_titles_missing")
-        if "새 도입부" not in msg:
+        if "도입" not in msg:
             reasons.append("homefeed_intro_missing")
-        if "이탈" not in msg:
-            reasons.append("homefeed_exit_missing")
         if "대표 사진" not in msg:
             reasons.append("homefeed_photo_missing")
 
@@ -212,7 +241,7 @@ def run_gate(fb: Feedback, rin: ReviewInput, rules: dict) -> GateResult:
                if len(q.strip()) >= rules["quote_min_chars"] and _squash(q) not in bodies]
     if missing:
         reasons.append("quote_not_in_body")
-        details.extend(f"본문에 없는 인용(따옴표를 빼거나 『』로 바꾸거나 본문 원문 그대로 고칠 것): {q}"
+        details.extend(f"본문에 없는 인용(제안 문구면 ‘ ’로 바꾸고, 인용이면 본문 원문 그대로 고칠 것): {q}"
                        for q in dict.fromkeys(missing))
 
     allowed = _allowed_numbers(rin)
@@ -224,10 +253,9 @@ def run_gate(fb: Feedback, rin: ReviewInput, rules: dict) -> GateResult:
             if v >= 10 and v not in allowed:
                 reasons.append(f"unverified_number:{v}")
 
-    nq = count_questions(rin.submission.request_text)
     if nq:
-        answers = len(re.findall(r"^\s*Q\d+\s*[.)]", msg, re.M))
-        if "말씀해주신 질문" not in msg or answers < nq:
+        lines = {l.strip() for l in msg.split("\n")}
+        if len(fb.answers) < nq or any(a not in lines for a in fb.answers):
             reasons.append("question_unanswered")
 
     name = rin.submission.student_name
@@ -283,37 +311,51 @@ def _post_section(i: int, pr: PostResult, ev: Evidence | None) -> str:
 
 def build_prompt(rin: ReviewInput, guideline: str, rules: dict, retry_reasons=()) -> str:
     s = rin.submission
-    L = rules["length"]
-    n = max(1, len(rin.fetched))
-    homefeed = any(p.link.type_hint == HOMEFEED for p in rin.fetched)
-    hi = (L["max_homefeed"] if homefeed else L["max"]) + L["extra_per_additional_post"] * (n - 1)
     nq = count_questions(s.request_text)
+    lo, hi = length_limits(rules, len(rin.fetched), nq)
+    homefeed = any(p.link.type_hint == HOMEFEED for p in rin.fetched)
+    t1, t2, t3 = rules["section_titles"]
+    m1, m2, m3 = rules["action_marks"]
     posts = "\n\n".join(_post_section(i + 1, pr, rin.evidence.get(pr.link.url)) for i, pr in enumerate(rin.fetched))
     failed = "\n".join(f"- {p.link.url} ({getattr(p.result, 'reason', '')})" for p in rin.failed) or "없음"
+    examples = "\n\n".join(f"### 예시 {i + 1}\n{e}" for i, e in enumerate(load_style_examples(rules)))
+    q_rule = (f"- 수강생 질문이 {nq}개 있다. 첫 문장 다음에 '문의하신 ○○도 함께 안내드립니다'처럼 짧게 알리고, "
+              f"2번 섹션 안에 질문마다 짧은 소제목 한 줄을 두어 답할 것. 그 소제목들을 코치 메모 '질문 답변:'에 / 로 나눠 그대로 적을 것."
+              if nq else "- 수강생 질문이 없다. 코치 메모 '질문 답변:' 줄은 쓰지 말 것.")
     contract = f"""
-## 출력 규칙 (자동 검사 기준 — 반드시 지킬 것)
-- 출력은 아래 형식만. 앞뒤 설명·인사말·코드블록 금지.
+## 문체·형식 — 나연님 실제 발송 스타일 (위 지침보다 이 규칙이 우선)
+아래 '나연님 실제 피드백 예시'와 같은 길이·말투·구성으로 쓴다. 지침의 분량(2,000~3,000자)·이모지 섹션 제목·수정 전/후 표 형식은 쓰지 않는다.
+- 첫 줄은 "{s.student_name}님," 으로 시작해 글 주제와 잘한 점을 한두 문장으로 말한다. '안녕하세요'·'코치팀입니다' 인사 없음.
+- 섹션 제목은 정확히 이 순서로 한 줄씩: "{t1}" → "{t2}" → "{t3}". 이모지 붙이지 말 것.
+- 1번: 두세 문장 총평.
+- 2번: 짧은 소제목(명사구 한 줄) 2~3개, 소제목마다 짧은 문단 1~2개. 글이 여러 편이면 묶어서 말한다.
+- 3번: "{m1}", "{m2}", "{m3}" 세 줄. 한 줄에 한 문장, 바로 할 수 있는 행동.
+- 마지막 한 문장으로 강점을 짚어 응원한다.
+{q_rule}
+- 검색량·문서 수 숫자는 쓰지 않는다. 아래 검색 근거는 키워드 판단에만 쓴다. 근거 없는 수치·정책·효과를 만들지 말 것.
+- 글 속 원문을 그대로 옮길 때만 「 」 또는 “ ”를 쓰고 한 글자도 바꾸지 말 것. 제안하는 제목·문구 예시는 ‘ ’로 감싼다.
+- 'AI'는 'AI가 정리했어도 발행 전 공식 안내를 확인해 주세요'처럼 발행 전 확인이나 AI 활용 표시 안내에만 쓴다.
+{"- 홈판형 글이 있다: 도입(첫 부분)과 대표 사진에 대해 각각 한 문장씩 꼭 말할 것." if homefeed else ""}
+- 쇼핑커넥트 글은 '네이버 자동 안내(글 맨 위)'가 있으면 수수료 안내가 된 것으로 본다.
+- 발송본 분량: 빈 줄을 뺀 글자 수 {lo}~{hi}자.
+- 별표(**), 우물정(#), 표(|), 인용 기호(>), 이모지 섹션 제목 금지.
+- 사진은 볼 수 없다. 사진 내용을 평가하지 말고 필요하면 코치 메모 '확인할 것'에만 적는다. 사진을 보지 못한 것만으로 '확인 후 발송'으로 정하지 말 것(홈판형 글은 대표 사진이 핵심이므로 예외).
+- '확인 후 발송'은 코치가 실제로 확인해야 바뀌는 사안(다른 사람 블로그 의심, 노출 급감 호소, 불러오지 못한 글, 링크 종류 판단 불가 등)에만 쓴다.
+- 불러오지 못한 글은 발송본에서 언급하지 말고 코치 메모 '확인할 것'에만 적을 것. 이 경우 발송 판정은 "확인 후 발송".
+
+## 출력 형식 (이것만 출력. 앞뒤 설명·코드블록 금지)
 [코치 메모]
 발송 판정: 바로 발송 가능 / 확인 후 발송 / 발송 보류 중 하나
 글 유형: (글마다 판단한 유형)
 확인할 것: (없으면 없음)
+{"질문 답변: (질문 답을 담은 소제목들을 / 로)" if nq else ""}
 
 {DIVIDER}
 
 (발송본)
-- 발송본 이름 표기는 반드시 "{s.student_name}님" 하나만. 다른 사람 이름+님 금지.
-- 발송본 섹션 제목은 정확히 "🎯 1. 총평 및 현재 상태 진단", "🔍 2. 핵심 부문별 상세 진단", "🚀 3. 지금 해야 할 일" 순서.
-- 수강생 질문이 {nq}개 있다. {"'말씀해주신 질문' 문단을 두고 각 답을 Q1. Q2. 처럼 줄 맨 앞에 번호를 붙여 모두 답할 것." if nq else "질문 문단은 생략."}
-- 따옴표(「」 '' "" ‘’ “”)는 글 속 원문을 그대로 옮길 때만 쓴다. 인용은 「 」로 감싸고 한 글자도 바꾸지 말 것.
-- 강조할 낱말, 권장 문구(예: 수수료 안내 문구), 고친 예시, 흐름 이름은 따옴표 대신 『』로 감싸거나 따옴표 없이 쓸 것. 고친 예시 문장은 "수정 후:" 뒤에 쓸 것.
-- 검색량·문서 수 숫자는 아래 '검색 근거표'에 있는 값만 그대로 쓸 것. 근거표에 없는 수치·정책·효과를 만들지 말 것. "< 10"은 "10회 미만"으로.
-- 월간 검색량과 광고 경쟁도, 블로그 문서 수는 서로 다른 지표다. 광고 경쟁도를 블로그 경쟁이라 부르지 말 것.
-- 홈판형 글이 있으면 그 글에 다음 라벨을 그대로 쓸 것: "공감형:", "궁금증형:", "경험형:", "새 도입부:", "이탈 지점:", "대표 사진:".
-- 발송본 분량: 공백 포함 {L['min']}~{hi}자.
-- 별표(**), 우물정(#), 표(|), 인용 기호(>) 금지. 줄바꿈과 "-", 이모지만.
-- 사진은 볼 수 없다. 사진 내용을 평가하지 말고 필요하면 코치 메모 '확인할 것'에만 적는다. 사진을 보지 못한 것만으로 '확인 후 발송'으로 정하지 말 것(홈판형 글은 대표 사진이 핵심이므로 예외).
-- '확인 후 발송'은 코치가 실제로 확인해야 바뀌는 사안(다른 사람 블로그 의심, 노출 급감 호소, 불러오지 못한 글, 링크 종류 판단 불가 등)에만 쓴다.
-- 불러오지 못한 글은 발송본에서 언급하지 말고 코치 메모 '확인할 것'에만 적을 것. 이 경우 발송 판정은 "확인 후 발송".
+
+## 나연님 실제 피드백 예시 (형식·길이·말투만 참고. 내용은 이번 글에 맞게 새로 쓸 것)
+{examples}
 """
     retry = ""
     if retry_reasons:

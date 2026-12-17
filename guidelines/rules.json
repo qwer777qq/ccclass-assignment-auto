@@ -19,7 +19,8 @@
     "고지",
     "활용",
     "광고",
-    "밝혀"
+    "밝혀",
+    "발행 전"
   ],
   "guarantee_patterns": [
     "보장",
@@ -29,10 +30,11 @@
     "수익이\\s*(늘어납니다|보장)"
   ],
   "length": {
-    "min": 2000,
-    "max": 3000,
-    "max_homefeed": 3300,
-    "extra_per_additional_post": 1500
+    "min": 600,
+    "max": 1000,
+    "extra_per_additional_post": 150,
+    "extra_per_question": 250,
+    "_comment": "공백 정리 후 글자 수. 나연님 승인 피드백 69건 실측(중앙값 775, 글 1편 665~844) — 2026-12-17 사용자 결정"
   },
   "quote_min_chars": 15,
   "hold_keywords": {
@@ -106,5 +108,19 @@
   "hold_body_reasons": [
     "blackhat",
     "invalid_click"
+  ],
+  "section_titles": [
+    "1. 총평 및 현재 상태 진단",
+    "2. 핵심 부문별 상세 진단",
+    "3. 지금 해야 할 일"
+  ],
+  "action_marks": [
+    "①",
+    "②",
+    "③"
+  ],
+  "style_examples": [
+    "style_examples/search_single.txt",
+    "style_examples/with_question.txt"
   ]
 }

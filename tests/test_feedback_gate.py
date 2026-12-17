@@ -1,5 +1,6 @@
 """Tests for scv/promote/20261216-cameron-champ-feedback-generate-gate (TESTS.md T1~T18)."""
 import json
+import re
 from pathlib import Path
 
 import pytest
@@ -34,34 +35,38 @@ def make_input(request_text="", hint="검색형", post=POST, name="홍길동"):
     return ReviewInput(sub, (PostResult(BlogLink(LINK.url, hint), post),), {LINK.url: EVID})
 
 
-MEMO = "[코치 메모]\n발송 판정: {verdict}\n글 유형: {ptype}\n확인할 것: 없음\n\n━━━━ 아래부터 복사해서 보내세요 ━━━━\n\n"
-FILL = "- 소제목 바로 아래 첫 문장에서 답을 먼저 알려주시면 읽는 분이 더 빨리 이해합니다.\n"
+MEMO = "[코치 메모]\n발송 판정: {verdict}\n글 유형: {ptype}\n확인할 것: 없음\n{answers}\n━━━━ 아래부터 복사해서 보내세요 ━━━━\n\n"
+FILL = "칸막이처럼 직접 써 본 방법을 한 줄 더하면 읽는 분이 따라 하기 쉽습니다.\n"
 
 
-def message(name="홍길동", extra="", target=2500, questions=(), closing_name=None, homefeed=False):
-    head = (f"안녕하세요, {name}님! 챌린지클래스 코치팀입니다. 😃 블로그 점검을 신청해주셔서 감사합니다.\n\n"
-            "🎯 1. 총평 및 현재 상태 진단\n"
+def _measure(text):
+    return len(re.sub(r"\s*\n\s*", "\n", text).strip())
+
+
+def message(name="홍길동", extra="", target=800, questions=(), closing_name=None, homefeed=False, drop_action=None):
+    """나연님 실제 발송 형식 (2026-12-17 사용자 결정)."""
+    head = (f"{name}님, 서랍 정리를 직접 해 본 장면으로 글을 여셨네요. 읽는 분이 공감하기 좋습니다.\n\n"
+            "1. 총평 및 현재 상태 진단\n"
             f"첫 문장 「{QUOTE}」처럼 직접 겪은 장면으로 시작해 공감이 잘 됩니다.\n\n"
-            "🔍 2. 핵심 부문별 상세 진단\n"
-            "'서랍 정리'는 한 달에 10,000회 검색되는 말이라 제목 앞쪽에 두기 좋습니다.\n")
+            "2. 핵심 부문별 상세 진단\n제목과 검색 의도\n\n"
+            "서랍 정리라는 핵심어가 제목 앞쪽에 있어 무엇을 다루는 글인지 분명합니다.\n")
     if homefeed:
-        head += ("공감형: 서랍 열 때마다 한숨 쉬던 제가 바꾼 것\n궁금증형: 서랍이 다시 어질러지지 않는 이유\n"
-                 "경험형: (직접 겪은 상황) 뒤 정리한 서랍\n새 도입부: (직접 겪은 상황)으로 시작해 보세요.\n"
-                 "이탈 지점: 중간 설명이 길어지는 부분을 줄여 주세요.\n대표 사진: 정리 전후가 한눈에 보이는 사진\n")
-    head += "\n🚀 3. 지금 해야 할 일\n1. 지금 모습 → 이렇게 바꾸세요 → 수정 전 / 수정 후 → 기대 효과\n" + extra + "\n"
-    tail = ""
-    if questions:
-        tail += "말씀해주신 질문\n" + "".join(f"Q{i + 1}. {q} 답변드립니다. 한 가지씩 적용해 보세요.\n"
-                                          for i, q in enumerate(questions)) + "\n"
-    tail += f"마무리\n앞으로 성장하실 {closing_name or name}님을 응원합니다! ✨\n"
+        head += "도입부는 직접 겪은 장면 한 줄로 시작해 보세요. 대표 사진은 정리 전후가 한눈에 보이는 사진이 좋습니다.\n"
+    head += extra
+    qpart = "".join(f"\n{q}\n\n{q}은 한 가지씩 적용해 보시면 됩니다.\n" for q in questions)
+    acts = [a for a in ("①", "②", "③") if a != drop_action]
+    tail = (qpart + "\n3. 지금 해야 할 일\n" + "".join(f"{a} 소제목 아래 첫 문장에서 답을 먼저 알려주세요.\n\n" for a in acts)
+            + f"직접 겪은 장면으로 여는 강점을 다음 글에도 이어가 보세요, {closing_name or name}님.\n")
     body = head
-    while len(body) + len(tail) < target:
+    while _measure(body + tail) < target:
         body += FILL
     return body + tail
 
 
-def fb_text(verdict="바로 발송 가능", ptype="검색형", **kw):
-    return MEMO.format(verdict=verdict, ptype=ptype) + message(**kw)
+def fb_text(verdict="바로 발송 가능", ptype="검색형", questions=(), answers=None, **kw):
+    ans = answers if answers is not None else questions
+    line = f"질문 답변: {' / '.join(ans)}\n" if ans else ""
+    return MEMO.format(verdict=verdict, ptype=ptype, answers=line) + message(questions=questions, **kw)
 
 
 def gate(text, rinput=None):
@@ -81,7 +86,7 @@ def test_t1_fetch_fail_short_circuits():
 def test_t2_parse_memo_and_message():
     fb = parse_feedback(fb_text())
     assert (fb.verdict, fb.post_type, fb.check) == ("바로 발송 가능", "검색형", "없음")
-    assert fb.message.startswith("안녕하세요, 홍길동님!")
+    assert fb.message.startswith("홍길동님,")
     assert "[코치 메모]" not in fb.message and "━━━━" not in fb.message
 
 
@@ -117,19 +122,24 @@ def test_t5_emoji_and_dash_ok():
 
 # ---------- T6 ----------
 def test_t6_length():
-    assert not gate(fb_text(target=1500)).passed
-    assert gate(fb_text(target=2500)).passed
-    assert not gate(fb_text(target=3300)).passed
-    rin_home = make_input(hint="홈판형")
-    assert run_gate(parse_feedback(fb_text(ptype="홈판형", target=3100, homefeed=True)), rin_home, RULES).passed
+    assert not gate(fb_text(target=400)).passed
+    assert gate(fb_text(target=800)).passed
+    g = gate(fb_text(target=1300))
+    assert not g.passed and any(r.startswith("length") for r in g.reasons)
+    sub = Submission("1001", "59", "블로그", "2", "홍길동", (LINK, LINK, LINK), "", "")
+    rin3 = ReviewInput(sub, tuple(PostResult(LINK, POST) for _ in range(3)), {LINK.url: EVID})
+    assert run_gate(parse_feedback(fb_text(target=1250)), rin3, RULES).passed
 
 
 # ---------- T7 ----------
 def test_t7_section_order():
     t = fb_text()
-    swapped = t.replace("🎯 1. 총평 및 현재 상태 진단", "@@").replace("🚀 3. 지금 해야 할 일", "🎯 1. 총평 및 현재 상태 진단").replace("@@", "🚀 3. 지금 해야 할 일")
+    swapped = t.replace("1. 총평 및 현재 상태 진단", "@@").replace("3. 지금 해야 할 일", "1. 총평 및 현재 상태 진단").replace("@@", "3. 지금 해야 할 일")
     g = gate(swapped)
     assert not g.passed and "section_order" in g.reasons
+    g = gate(fb_text(drop_action="③"))
+    assert not g.passed and "action_items" in g.reasons
+    assert "🎯" not in t and "코치팀입니다" not in t and gate(t).passed
 
 
 # ---------- T8 ----------
@@ -137,10 +147,7 @@ def test_t8_homefeed_required_elements():
     rin = make_input(hint="홈판형")
     ok = fb_text(ptype="홈판형", homefeed=True)
     assert run_gate(parse_feedback(ok), rin, RULES).passed
-    g = run_gate(parse_feedback(ok.replace("경험형:", "경험:")), rin, RULES)
-    assert "homefeed_titles_missing" in g.reasons
-    for marker, reason in (("새 도입부", "homefeed_intro_missing"), ("이탈 지점", "homefeed_exit_missing"),
-                           ("대표 사진", "homefeed_photo_missing")):
+    for marker, reason in (("도입부", "homefeed_intro_missing"), ("대표 사진", "homefeed_photo_missing")):
         g = run_gate(parse_feedback(ok.replace(marker, "다른말")), rin, RULES)
         assert reason in g.reasons
 
@@ -163,7 +170,7 @@ def test_t9_2_retry_names_failed_quote():
     out = review_submission(rin, llm, RULES, guideline="지침")
     assert "quote_not_in_body" in out.gate.reasons
     assert len(prompts) >= 2 and fake in prompts[1]
-    assert "『" in prompts[0]
+    assert "‘ ’로 감싼다" in prompts[0]
 
 
 # ---------- T10 ----------
@@ -184,6 +191,8 @@ def test_t12_every_question_answered():
     ok = fb_text(questions=("상품 링크 개수", "제목 숫자"))
     assert run_gate(parse_feedback(ok), rin, RULES).passed
     g = run_gate(parse_feedback(fb_text(questions=("상품 링크 개수",))), rin, RULES)
+    assert "question_unanswered" in g.reasons
+    g = run_gate(parse_feedback(fb_text(questions=("상품 링크 개수",), answers=("상품 링크 개수", "없는 소제목"))), rin, RULES)
     assert "question_unanswered" in g.reasons
 
 
@@ -253,6 +262,16 @@ def test_t9_4_words_inside_body_quote_and_honorifics():
     assert "name_mismatch" not in g.reasons
     g2 = run_gate(parse_feedback(fb_text(extra="이렇게 하면 무조건 오릅니다.\n")), rin, RULES)
     assert any(r.startswith("guarantee") for r in g2.reasons)
+
+
+def test_t19_nayeon_style_prompt_and_opening():
+    p = build_prompt(make_input(), "지침", RULES)
+    for k in ("1. 총평 및 현재 상태 진단", "2. 핵심 부문별 상세 진단", "3. 지금 해야 할 일", "①", "②", "③",
+              "홍길동님,", "검색량", "나연님 실제 피드백 예시"):
+        assert k in p
+    assert "🎯" not in p
+    bad = fb_text().replace("홍길동님, 서랍", "안녕하세요 홍길동님! 서랍", 1)
+    assert "opening" in gate(bad).reasons
 
 
 # ---------- T15 ----------
