@@ -11,6 +11,7 @@ from pathlib import Path
 from .apis import Evidence
 from .blog import BlogPost, BodyFetchFailed, UnsupportedSource, classify_link
 from .models import BlogLink, Submission
+from .post_type import judge_blog_post
 
 ROOT = Path(__file__).resolve().parents[1]
 RULES_FILE = ROOT / "guidelines" / "rules.json"
@@ -144,6 +145,8 @@ def detect_hold_reasons(rin: ReviewInput, rules: dict) -> list[str]:
 # 본문 인용으로 보는 따옴표: 「」 “” "" ''. ‘’는 나연님처럼 제안 문구용이라 검사하지 않는다.
 QUOTE_RE = re.compile(r"[「'“\"]([^「」'“”\"\n]+)[」'”\"]")
 # 문장 속 빈칸처럼 쓰인 괄호: "(직접 느낀 수압) 같은", "(…상황)을"
+SUGGESTION_RE = re.compile(r"‘([^‘’\n]+)’")
+VAGUE_SUGGESTION_RE = re.compile(r"총정리|정리|흐름|완벽\s?가이드|A\s?to\s?Z|모든\s?것", re.I)
 PLACEHOLDER_PAREN_RE = re.compile(r"(?:(?<=\s)|^)\([^()\n]*[가-힣][^()\n]*\)\s?(?:을|를|이|가|은|는|도|과|와|으로|로|같은|처럼|이라고|라고)(?![가-힣])")
 NUM_RE = re.compile(r"\d[\d,]*")
 QUESTION_HINT = re.compile(r"\?|？|궁금|알고 ?싶|(까요|나요|가요|되나요|있나요|습니까|할지|일지)\s*$")
@@ -162,7 +165,8 @@ def count_questions(request_text: str) -> int:
 
 
 def _is_homefeed(fb: Feedback, rin: ReviewInput) -> bool:
-    return HOMEFEED in (fb.post_type or "") or any(p.link.type_hint == HOMEFEED for p in rin.fetched)
+    return HOMEFEED in (fb.post_type or "") or any(judge_blog_post(p.link.type_hint, p.result).post_type == HOMEFEED
+                                                   for p in rin.fetched)
 
 
 def _allowed_numbers(rin: ReviewInput) -> set[int]:
@@ -244,6 +248,10 @@ def run_gate(fb: Feedback, rin: ReviewInput, rules: dict) -> GateResult:
         if "대표 사진" not in msg:
             reasons.append("homefeed_photo_missing")
 
+    for sug in SUGGESTION_RE.findall(msg):
+        if VAGUE_SUGGESTION_RE.search(sug):
+            reasons.append("vague_suggestion")
+            details.append(f"제안 문구에 목적이 안 보이는 말(총정리·정리·흐름 등)이 있다 — 비교형·행동유도형 등 목적이 보이게 다시 쓸 것: ‘{sug}’")
     for m in PLACEHOLDER_PAREN_RE.finditer(QUOTE_RE.sub("", msg)):
         reasons.append("placeholder_paren")
         details.append(f"괄호로 빈칸을 남기지 말 것 — ‘ ’로 감싼 예시 문장으로 바꿀 것: {m.group(0)}")
@@ -296,7 +304,9 @@ def decide_disposition(fb: Feedback | None, gate: GateResult | None, holds) -> s
 # ---------- 프롬프트 (순수) ----------
 def _post_section(i: int, pr: PostResult, ev: Evidence | None) -> str:
     p: BlogPost = pr.result
+    tj = judge_blog_post(pr.link.type_hint, p)
     lines = [f"[글 {i}] 수강생이 적은 유형: {pr.link.type_hint or '없음'} | 주소: {pr.link.url}",
+             f"유형 판정: {tj.post_type or '판단 보류'} — {tj.basis}",
              f"제목: {p.title}", f"작성일: {p.published} | 이미지 {p.image_count}장 | 쇼핑커넥트 상품 카드 {p.product_count}개 | 본문 링크 {len(p.links)}개"]
     for n in getattr(p, "notices", ()):
         lines.append(f"네이버 자동 안내(글 맨 위): {n}")
@@ -353,7 +363,7 @@ def build_prompt(rin: ReviewInput, guideline: str, rules: dict, retry_reasons=()
     target = L.get("target", 800) + L.get("target_per_additional_post", 100) * (max(1, len(rin.fetched)) - 1) \
         + L.get("target_per_question", 150) * nq
     target = min(target, L.get("target_max", target))
-    homefeed = any(p.link.type_hint == HOMEFEED for p in rin.fetched)
+    homefeed = any(judge_blog_post(p.link.type_hint, p.result).post_type == HOMEFEED for p in rin.fetched)
     t1, t2, t3 = rules["section_titles"]
     m1, m2, m3 = rules["action_marks"]
     posts = "\n\n".join(_post_section(i + 1, pr, rin.evidence.get(pr.link.url)) for i, pr in enumerate(rin.fetched))
@@ -376,6 +386,12 @@ def build_prompt(rin: ReviewInput, guideline: str, rules: dict, retry_reasons=()
 - 글 속 원문을 그대로 옮길 때만 「 」 또는 “ ”를 쓰고 한 글자도 바꾸지 말 것. 제안하는 제목·문구 예시는 ‘ ’로 감싼다. 학생이 채울 내용을 괄호 빈칸으로 남기지 말고(예: '(직접 느낀 수압) 같은 경험' 금지) ‘샤워기 수압이 약해 처음엔 아쉬웠다’처럼 예시 문장으로 적고, 실제 겪은 대로 바꿔 쓰라고 덧붙인다(수강생 경험을 사실처럼 지어내지 말 것).
 - 'AI'는 'AI가 정리했어도 발행 전 공식 안내를 확인해 주세요'처럼 발행 전 확인이나 AI 활용 표시 안내에만 쓴다.
 {"- 홈판형 글이 있다: 도입(첫 부분)과 대표 사진에 대해 각각 한 문장씩 꼭 말할 것." if homefeed else ""}
+- 글마다 '유형 판정'을 따르고 그 유형의 기준으로만 평가한다. '판단 보류'면 본문을 보고 정하고, 코치 메모 '글 유형'에 근거를 짧게 적는다.
+  · 검색형: 제목 키워드가 검색 의도와 맞는지, 첫 부분에 바로 답이 있는지, 소제목으로 답을 찾기 쉬운지.
+  · 홈판형: 제목에 상황·감정·궁금증이 보이는지, 첫 3~4줄이 장면으로 시작하는지, 대표 사진, 댓글을 부르는 마무리. 검색 키워드·검색량 잣대로 평가하지 말 것.
+  · 쇼핑커넥트형: 수수료 안내, 누구에게 필요한 상품인지, 직접 써 본 경험, 상품 카드 위치.
+- 제목·문구를 제안할 때는 목적을 하나 정해 그 목적이 바로 보이게 쓴다. 검색형은 비교형(‘A와 B, 무엇이 다를까’)·문제해결형·행동유도형(‘신청 전 꼭 확인할 3가지’), 홈판형은 공감형·궁금증형·경험형, 쇼핑커넥트형은 추천대상형·비교형·행동유도형 중에서 고른다. ‘총정리’, ‘정리’, ‘흐름’, ‘완벽 가이드’처럼 목적이 안 보이는 말은 제안에 넣지 말 것.
+- 칭찬도 '흐름이 좋다', '잘 정리했다'처럼 뭉뚱그리지 말고 무엇이 어떻게 좋은지 구체적으로 쓴다.
 - 쇼핑커넥트 글은 '네이버 자동 안내(글 맨 위)'가 있으면 수수료 안내가 된 것으로 본다.
 - 발송본 분량: 빈 줄을 뺀 글자 수 {lo}~{hi}자. 목표 분량 약 {target}자(나연님 실제 피드백 길이).
 - 별표(**), 우물정(#), 표(|), 인용 기호(>), 이모지 섹션 제목 금지.

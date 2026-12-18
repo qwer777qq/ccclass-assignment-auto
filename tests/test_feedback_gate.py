@@ -385,3 +385,19 @@ def test_t23_long_body_keeps_products_and_says_not_missing():
 def test_t24_placeholder_paren(text, bad):
     from lms_review.feedback import PLACEHOLDER_PAREN_RE, QUOTE_RE
     assert bool(PLACEHOLDER_PAREN_RE.search(QUOTE_RE.sub("", text))) is bad
+
+
+@pytest.mark.parametrize("text,bad", [
+    ("‘2027 근로장려금 총정리’처럼 바꿔 보세요.", True),
+    ("‘신청 전 꼭 확인할 3가지, 근로장려금 지급일’처럼 바꿔 보세요.", False),
+    ("제목 「근로장려금 신청 방법 총정리」는 넓습니다.", False),
+])
+def test_t26_vague_suggestion(text, bad):
+    from lms_review.feedback import SUGGESTION_RE, VAGUE_SUGGESTION_RE
+    assert any(VAGUE_SUGGESTION_RE.search(x) for x in SUGGESTION_RE.findall(text)) is bad
+
+
+def test_t26_prompt_has_purpose_rules():
+    from lms_review.feedback import build_prompt, load_rules
+    p = build_prompt(make_input(), "지침", RULES)
+    assert "비교형" in p and "행동유도형" in p and "유형 판정:" in p
