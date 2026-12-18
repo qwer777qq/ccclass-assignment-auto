@@ -148,7 +148,12 @@ def main(argv=None) -> int:
     b.add_argument("--redo", action="store_true", help="이미 검토한 건도 다시")
     b.set_defaults(fn=cmd_review_batch)
     args = p.parse_args(argv)
-    return args.fn(args)
+    from .config import MissingConfig
+    try:
+        return args.fn(args)
+    except MissingConfig as e:
+        print(f"{e}\n.env.local 파일에 위 값을 채워 주세요 (HANDOFF.md 3장 참고).", file=sys.stderr)
+        return 2
 
 
 if __name__ == "__main__":

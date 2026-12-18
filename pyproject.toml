@@ -8,6 +8,13 @@ dependencies = ["requests>=2.31", "python-dotenv>=1.0", "beautifulsoup4>=4.12", 
 [project.optional-dependencies]
 dev = ["pytest>=8"]
 
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools]
+packages = ["lms_review"]
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["."]
