@@ -373,3 +373,15 @@ def test_t23_long_body_keeps_products_and_says_not_missing():
     assert "본문이 빠졌다고 판단하지 말 것" in out[-1] and "이하 생략" not in joined
     assert "약 300자" in out[-1]
     assert not any("판단하지 말 것" in l for l in render_body(blocks[:2], limit=350))
+
+
+@pytest.mark.parametrize("text,bad", [
+    ("직접 써보셨다면 (착용감이나 소음이 줄어든 걸 느낀 상황)을 한두 줄 더해 주세요.", True),
+    ("설치하면서 겪은 점이나 (직접 느낀 수압) 같은 경험을 넣어 주세요.", True),
+    ("글 2(팰리세이드)는 홈판형이라 대표 사진이 중요합니다.", False),
+    ("제목의 「(+코스트코 압축비상식량)」은 다르게 읽힙니다.", False),
+    ("예를 들어 ‘샤워기 수압이 약해 처음엔 아쉬웠다’처럼 적어 주세요.", False),
+])
+def test_t24_placeholder_paren(text, bad):
+    from lms_review.feedback import PLACEHOLDER_PAREN_RE, QUOTE_RE
+    assert bool(PLACEHOLDER_PAREN_RE.search(QUOTE_RE.sub("", text))) is bad

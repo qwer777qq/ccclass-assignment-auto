@@ -143,6 +143,8 @@ def detect_hold_reasons(rin: ReviewInput, rules: dict) -> list[str]:
 # ---------- 게이트 (순수) ----------
 # 본문 인용으로 보는 따옴표: 「」 “” "" ''. ‘’는 나연님처럼 제안 문구용이라 검사하지 않는다.
 QUOTE_RE = re.compile(r"[「'“\"]([^「」'“”\"\n]+)[」'”\"]")
+# 문장 속 빈칸처럼 쓰인 괄호: "(직접 느낀 수압) 같은", "(…상황)을"
+PLACEHOLDER_PAREN_RE = re.compile(r"(?:(?<=\s)|^)\([^()\n]*[가-힣][^()\n]*\)\s?(?:을|를|이|가|은|는|도|과|와|으로|로|같은|처럼|이라고|라고)(?![가-힣])")
 NUM_RE = re.compile(r"\d[\d,]*")
 QUESTION_HINT = re.compile(r"\?|？|궁금|알고 ?싶|(까요|나요|가요|되나요|있나요|습니까|할지|일지)\s*$")
 
@@ -242,6 +244,9 @@ def run_gate(fb: Feedback, rin: ReviewInput, rules: dict) -> GateResult:
         if "대표 사진" not in msg:
             reasons.append("homefeed_photo_missing")
 
+    for m in PLACEHOLDER_PAREN_RE.finditer(QUOTE_RE.sub("", msg)):
+        reasons.append("placeholder_paren")
+        details.append(f"괄호로 빈칸을 남기지 말 것 — ‘ ’로 감싼 예시 문장으로 바꿀 것: {m.group(0)}")
     missing = [q.strip() for q in QUOTE_RE.findall(msg)
                if len(q.strip()) >= rules["quote_min_chars"] and _squash(q) not in bodies]
     if missing:
@@ -368,7 +373,7 @@ def build_prompt(rin: ReviewInput, guideline: str, rules: dict, retry_reasons=()
 - 마지막 한 문장으로 강점을 짚어 응원한다.
 {q_rule}
 - 검색량·문서 수 숫자는 쓰지 않는다. 아래 검색 근거는 키워드 판단에만 쓴다. 근거 없는 수치·정책·효과를 만들지 말 것.
-- 글 속 원문을 그대로 옮길 때만 「 」 또는 “ ”를 쓰고 한 글자도 바꾸지 말 것. 제안하는 제목·문구 예시는 ‘ ’로 감싼다.
+- 글 속 원문을 그대로 옮길 때만 「 」 또는 “ ”를 쓰고 한 글자도 바꾸지 말 것. 제안하는 제목·문구 예시는 ‘ ’로 감싼다. 학생이 채울 내용을 괄호 빈칸으로 남기지 말고(예: '(직접 느낀 수압) 같은 경험' 금지) ‘샤워기 수압이 약해 처음엔 아쉬웠다’처럼 예시 문장으로 적고, 실제 겪은 대로 바꿔 쓰라고 덧붙인다(수강생 경험을 사실처럼 지어내지 말 것).
 - 'AI'는 'AI가 정리했어도 발행 전 공식 안내를 확인해 주세요'처럼 발행 전 확인이나 AI 활용 표시 안내에만 쓴다.
 {"- 홈판형 글이 있다: 도입(첫 부분)과 대표 사진에 대해 각각 한 문장씩 꼭 말할 것." if homefeed else ""}
 - 쇼핑커넥트 글은 '네이버 자동 안내(글 맨 위)'가 있으면 수수료 안내가 된 것으로 본다.
