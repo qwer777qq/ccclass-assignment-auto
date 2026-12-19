@@ -27,4 +27,4 @@ if (-not (Test-Path -LiteralPath $VenvPython)) {
 if ($LASTEXITCODE -ne 0) { Write-Output "FAILED: 패키지 설치 실패"; exit 1 }
 & $VenvPython -m pytest -q
 if ($LASTEXITCODE -ne 0) { Write-Output "FAILED: 자동 테스트 실패"; exit 1 }
-Write-Output "INSTALLED: 설치 완료. 다음은 설정값 입력(lms.cmd setup)입니다."
+Write-Output "INSTALLED: 설치 완료. 다음은 설정값 입력(scripts\open_setup.ps1)입니다."
