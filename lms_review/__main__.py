@@ -119,7 +119,31 @@ def cmd_review(args) -> int:
     return 0
 
 
+def cmd_setup(args) -> int:
+    from .setup_wizard import run_setup
+
+    code = run_setup(ENV_FILE)
+    return code or cmd_doctor(args)
+
+
+def cmd_doctor(args) -> int:
+    from .setup_wizard import exit_code, format_checks, run_checks
+
+    print("점검 중입니다. 1분쯤 걸릴 수 있습니다.", flush=True)
+    checks = run_checks(ENV_FILE)
+    print(format_checks(checks))
+    return exit_code(checks)
+
+
+def _use_utf8_output() -> None:
+    """한글 Windows 기본(cp949) 출력에서 이모지 때문에 멈추지 않게 한다."""
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(encoding="utf-8", errors="replace")
+
+
 def main(argv=None) -> int:
+    _use_utf8_output()
     p = argparse.ArgumentParser(prog="lms_review")
     sub = p.add_subparsers(dest="cmd", required=True)
     c = sub.add_parser("collect", help="검토대기 블로그 과제 수집 (읽기 전용)")
@@ -147,6 +171,8 @@ def main(argv=None) -> int:
     b.add_argument("--limit", type=int, default=5)
     b.add_argument("--redo", action="store_true", help="이미 검토한 건도 다시")
     b.set_defaults(fn=cmd_review_batch)
+    sub.add_parser("setup", help="설정값 입력 (본인이 직접 입력하는 창에서)").set_defaults(fn=cmd_setup)
+    sub.add_parser("doctor", help="설치·로그인·API 점검 (읽기 전용)").set_defaults(fn=cmd_doctor)
     args = p.parse_args(argv)
     from .config import MissingConfig
     try:

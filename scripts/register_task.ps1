@@ -1,4 +1,4 @@
-# 과제 자동검사를 Windows 작업 스케줄러에 등록한다.
+﻿# 과제 자동검사를 Windows 작업 스케줄러에 등록한다.
 # 사용: powershell -ExecutionPolicy Bypass -File scripts\register_task.ps1 [-Minutes 30] [-Remove]
 # 자동 승인 여부는 .env.local 의 AUTO_APPROVE(기본 꺼짐)·MAX_APPROVALS_PER_RUN·LMS_MANAGER_ID 로 정한다.
 param(
@@ -14,7 +14,8 @@ if ($Remove) {
     exit 0
 }
 
-$Python = (Get-Command python).Source
+$Python = Join-Path $Root ".venv\Scripts\python.exe"
+if (-not (Test-Path -LiteralPath $Python)) { $Python = (Get-Command python).Source }
 $Log = Join-Path $Root "data\run.log"
 $Cmd = "/c cd /d `"$Root`" && set PYTHONIOENCODING=utf-8 && `"$Python`" -m lms_review run >> `"$Log`" 2>&1"
 $Action = New-ScheduledTaskAction -Execute "cmd.exe" -Argument $Cmd -WorkingDirectory $Root

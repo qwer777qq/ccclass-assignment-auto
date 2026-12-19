@@ -98,15 +98,29 @@
 - **Run**: `python -m lms_review run --only <테스트과제ID>`
 - **Expected**: 피드백 입력·승인, 수강생 화면 표시를 사람이 확인.
 
+### T17. 새 PC 설정 입력 (사용자 요청 2026-12-19)
+
+- **근거**: 강나연 대표님 PC의 Claude가 셋업을 진행하되 비밀번호·키는 채팅에 남지 않아야 함.
+- **Expected**: `setup`이 별도 창에서 값을 받아 `.env.local`에 저장. 입력값은 출력 안 함, 빈 입력은 기존 값 유지, AUTO_APPROVE는 없을 때만 false. 저장 후 다시 읽어 값이 달라지면 항목 이름을 알리고 실패.
+
+### T18. 점검(doctor)
+
+- **Expected**: Python·Claude·LMS 로그인(읽기)·API를 확인하고 값 없이 상태만 출력. 필수 항목이 안 되면 종료 코드 1, 선택 항목(API 키)은 없어도 0.
+
+### T19. 한글 Windows 기본 출력에서 멈추지 않음 (실측 2026-12-19)
+
+- **근거**: cp949 출력에서 과제 제목의 이모지 때문에 `collect -v`가 UnicodeEncodeError로 중단.
+- **Expected**: 출력 인코딩과 무관하게 이모지가 든 제목을 출력.
+
 ## How to run
 
 ```bash
-python -m pytest tests/test_lms_submit.py -v
+python -m pytest tests/test_lms_submit.py tests/test_setup_wizard.py -v
 ```
 
 ## Pass criteria
 
-- T1~T14 통과, T15 사람이 확인.
+- T1~T14, T17~T19 통과, T15 사람이 확인.
 
 ## Related Documents
 

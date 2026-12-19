@@ -4,7 +4,13 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 챌린지클래스(cafe24 LMS) 블로그 과제 자동검사. 사람용 안내는 `HANDOFF.md`(한국어)에 있다.
 
+## 처음 여는 PC
+
+`.venv`가 없거나 설정 누락이 나오면 `.claude/skills/setup/SKILL.md`를 읽고 순서대로 진행한다. 과제 검사 요청은 `.claude/skills/check-assignments/SKILL.md`를 따른다. 사용자가 개발자가 아닐 수 있으니 쉬운 한국어로 안내하고 명령은 직접 실행한다. `.env.local`은 열지 않고 `.\lms.cmd doctor`로만 상태를 본다.
+
 ## Commands
+
+`.venv`가 있으면 아래 `python` 대신 `.venv\Scripts\python.exe`를 쓴다. `.\lms.cmd <명령>`은 `python -m lms_review <명령>`과 같다.
 
 ```bash
 pip install -e .[dev]

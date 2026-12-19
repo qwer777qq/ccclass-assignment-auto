@@ -20,27 +20,34 @@ LMS의 검토대기 블로그 과제를 모아, 코치 피드백 초안을 대�
 
 ## 2. 처음 한 번만: 설치
 
-필요한 것:
-- Windows PC
-- Python 3.11 이상
-- Git
-- **Claude Code**: 대표님 계정으로 로그인되어 있어야 합니다. 피드백 작성에 이 PC의 Claude를 쓰므로 Anthropic API 키는 따로 필요 없습니다.
+필요한 것은 Windows PC, Git, 대표님 계정으로 로그인한 **Claude Code**입니다. Python은 없으면 셋업 중에 설치합니다. 비공개 저장소라서 먼저 GitHub 초대를 수락해야 합니다.
+
+### 가장 쉬운 방법: Claude에게 맡기기
+
+Claude Code를 열고 아래 문장을 그대로 붙여 넣으세요.
+
+> https://github.com/qwer777qq/ccclass-assignment-auto 저장소를 내 문서 폴더에 git clone 해줘. 그 폴더의 CLAUDE.md와 .claude/skills/setup/SKILL.md를 읽고 순서대로 셋업을 끝까지 진행해줘. 비밀번호와 API 키는 채팅으로 묻지 말고 입력 창을 열어줘.
+
+대표님이 직접 하실 일은 두 가지입니다.
+1. GitHub 로그인 창이 뜨면 로그인합니다.
+2. 검은색 입력 창이 뜨면 LMS 아이디와 비밀번호, API 키를 넣습니다. 비밀번호와 키는 화면에 보이지 않는 것이 정상입니다. 없는 키는 Enter로 넘깁니다.
+
+셋업이 끝난 뒤에는 이 폴더에서 Claude Code를 열고 **"검토대기 과제 검사해줘"** 라고 하시면 됩니다.
+
+### 직접 설치하는 방법
 
 ```powershell
 git clone https://github.com/qwer777qq/ccclass-assignment-auto.git
 cd ccclass-assignment-auto
-pip install -e .[dev]
-python -m playwright install chromium
-claude --version
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts\setup.ps1
+.\lms.cmd setup
 ```
 
-`claude --version`에서 버전이 나와야 합니다.
+직접 설치할 때는 Python 3.11 이상이 먼저 있어야 합니다.
 
-비공개 저장소라서 내려받기 전에 GitHub 초대를 수락해야 합니다.
+## 3. 설정값
 
-## 3. 처음 한 번만: 설정 파일 `.env.local`
-
-`.env.example`을 복사해 `.env.local`을 만들고 값을 채웁니다. 이 파일에는 비밀번호와 키가 들어가므로 **Git에 올라가지 않게 막혀 있습니다**. 채팅이나 메일로도 보내지 마세요.
+`.\lms.cmd setup`으로 넣고, 바꿀 때도 같은 명령을 씁니다. 그냥 Enter를 누르면 기존 값이 유지됩니다. 값은 이 PC의 `.env.local` 파일에만 저장되고 **Git에 올라가지 않게 막혀 있습니다**. 채팅이나 메일로 보내지 마세요.
 
 | 이름 | 넣을 값 | 필수 |
 |---|---|---|
@@ -48,29 +55,27 @@ claude --version
 | `NAVER_AD_API_KEY` / `NAVER_AD_SECRET_KEY` / `NAVER_AD_CUSTOMER_ID` | 네이버 검색광고 API(검색량, 연관 검색어) | 권장 |
 | `NAVER_HUB_CLIENT_ID` / `NAVER_HUB_CLIENT_SECRET` | NAVER API HUB(블로그 문서 수) | 권장 |
 | `YOUTUBE_API_KEY` | 유튜브 Data API | 선택 |
-| `AUTO_APPROVE` | `false`로 두세요. 7장을 끝낸 뒤에만 `true` | — |
+| `AUTO_APPROVE` | 처음에는 `false`(꺼짐)로 저장됩니다. 7장을 끝낸 뒤에만 `true` | — |
 | `MAX_APPROVALS_PER_RUN` | 한 번 실행에 승인할 최대 건수(기본 5) | — |
 | `LMS_MANAGER_ID` | 승인자로 기록될 관리자 ID. 비어 있으면 절대 승인하지 않음 | 자동 승인 시 필수 |
 
 - API 키는 **대표님 본인 계정에서 발급한 키**만 쓰세요. 개발 중 쓰던 키는 대화 중에 노출되었으므로 그대로 쓰지 말고 새로 발급해야 합니다.
 - 검색 API 키가 없어도 피드백은 만들어집니다. 다만 키워드 판단 근거가 줄어듭니다.
 
-설정이 맞는지 확인합니다.
+- `AUTO_APPROVE`, `MAX_APPROVALS_PER_RUN`, `LMS_MANAGER_ID`는 입력 창에서 묻지 않습니다. 7장을 진행할 때 파일을 직접 고칩니다.
+
+설치와 설정이 맞는지 확인합니다. Claude, LMS 로그인, API를 실제로 확인하고 LMS에는 쓰지 않습니다.
 
 ```powershell
-python -m lms_review api-status --live
-python -m lms_review collect -v
+.\lms.cmd doctor
 ```
-
-- `api-status --live`: API마다 실제로 호출해 성공·실패를 보여 줍니다.
-- `collect -v`: 검토대기 목록만 읽습니다. LMS에 쓰지 않습니다.
 
 ## 4. 매일 쓰는 방법
 
 ### 시험 실행: 아무것도 남지 않음
 
 ```powershell
-python -m lms_review run --dry-run --limit 10
+.\lms.cmd run --dry-run --limit 10
 ```
 
 - 검토대기 과제의 피드백을 만들기만 하고, 처리 기록을 남기지 않습니다. 몇 번을 돌려도 됩니다.
@@ -79,7 +84,7 @@ python -m lms_review run --dry-run --limit 10
 ### 실제 실행: 초안을 만들고 처리 기록을 남김
 
 ```powershell
-python -m lms_review run --limit 10
+.\lms.cmd run --limit 10
 ```
 
 - 초안이 만들어진 과제는 처리 기록에 남고, 다음 실행부터 다시 검토하지 않습니다. 같은 과제에 Claude를 반복 호출하지 않습니다.
@@ -127,7 +132,7 @@ LMS에 피드백을 넣고 승인까지 하는 기능은 만들어 두었지만,
 3. `AUTO_APPROVE=true`, `MAX_APPROVALS_PER_RUN=1`로 두고 그 1건만 실행합니다.
 
    ```powershell
-   python -m lms_review run --only <테스트과제번호>
+   .\lms.cmd run --only <테스트과제번호>
    ```
 
 4. LMS 화면에서 피드백 내용, 승인 상태, 승인자가 맞는지 확인합니다.
@@ -161,7 +166,7 @@ powershell -ExecutionPolicy Bypass -File scripts\register_task.ps1 -Remove      
 | 형식 규칙(프롬프트), 자동 검사 | `lms_review\feedback.py` |
 | 글 유형 판정 단어 | `lms_review\post_type.py` |
 
-- 바꾼 뒤에는 `python -m pytest`로 테스트가 모두 통과하는지 확인하세요. 지금은 127개가 모두 통과합니다.
+- 바꾼 뒤에는 `.venv\Scripts\python.exe -m pytest`로 테스트가 모두 통과하는지 확인하세요. 지금은 132개가 모두 통과합니다.
 - Claude Code에게 맡길 때는 이 폴더에서 열고 "HANDOFF.md와 CLAUDE.md를 읽고 ○○를 고쳐 줘"라고 하면 됩니다.
 
 ## 10. 보안 체크리스트
