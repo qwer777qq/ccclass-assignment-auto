@@ -150,12 +150,33 @@ def fetch_row(client, sub: Submission) -> dict | None:
 
 
 # ---------- 4. 발송본 → HTML (순수) ----------
+# 나연님 실제 승인 피드백(72건) 서식: 섹션 제목 <h2><strong>, 2번 섹션 소제목 <p><strong>, 나머지 <p>.
+SECTION_TITLE_RE = re.compile(r"^\s*[1-3]\.\s+\S")
+_NOT_SUBHEADING_RE = re.compile(r"^\s*[①-⑨\-•·'‘“\"(]|[.!?…。:：]\s*$|[다요죠]\s*$")
+SUBHEADING_MAX = 30
+
+
+def _is_subheading(s: str) -> bool:
+    t = s.strip()
+    return 0 < len(t) <= SUBHEADING_MAX and not _NOT_SUBHEADING_RE.search(t)
+
+
 def to_lms_html(text: str) -> str:
     lines = (text or "").strip("\n").split("\n")
     parts = []
+    section = 0
     for line in lines:
         s = line.rstrip()
-        parts.append("<p>&nbsp;</p>" if not s.strip() else f"<p>{html.escape(s, quote=False)}</p>")
+        esc = html.escape(s.strip(), quote=False)
+        if not s.strip():
+            parts.append("<p>&nbsp;</p>")
+        elif SECTION_TITLE_RE.match(s):
+            section = int(s.strip()[0])
+            parts.append(f"<h2><strong>{esc}</strong></h2>")
+        elif section == 2 and _is_subheading(s):
+            parts.append(f"<p><strong>{esc}</strong></p>")
+        else:
+            parts.append(f"<p>{html.escape(s, quote=False)}</p>")
     return "".join(parts)
 
 

@@ -245,3 +245,25 @@ def test_t14_no_secrets_in_records(tmp_path):
     S.run_cycle([sub(1), sub(2)], lambda sb: {"1": rr(1), "2": rr(2, "hold")}[sb.submission_id], lms, ON, log, lambda: "t")
     blob = log.read_text(encoding="utf-8") + S.summarize([]) + repr(ON)
     assert SECRET_PW not in blob and SECRET_KEY not in blob
+
+
+# T20 — 나연님 실제 서식: 섹션 제목 h2+strong, 2번 소제목 strong
+def test_t20_coach_formatting():
+    text = ("김지혜님, 두 글 모두 좋습니다.\n\n"
+            "1. 총평 및 현재 상태 진단\n검색형은 환급 조회 방법을 중심으로 썼습니다.\n\n"
+            "2. 핵심 부문별 상세 진단\n검색형: 제목과 가독성\n‘2027 연말정산’ 제목은 좋습니다.\n"
+            "쇼핑형 키워드와 상품 연결\n상품 카드 앞에 가격을 적어 주세요.\n\n"
+            "3. 지금 해야 할 일\n① 표를 넣어 보세요.\n짧게\n\n끝까지 응원합니다.")
+    h = S.to_lms_html(text)
+    assert "<h2><strong>1. 총평 및 현재 상태 진단</strong></h2>" in h
+    assert "<h2><strong>2. 핵심 부문별 상세 진단</strong></h2>" in h
+    assert "<h2><strong>3. 지금 해야 할 일</strong></h2>" in h
+    assert "<p><strong>검색형: 제목과 가독성</strong></p>" in h
+    assert "<p><strong>쇼핑형 키워드와 상품 연결</strong></p>" in h
+    # 문장·인용·①·2번 밖의 짧은 줄은 굵게 하지 않음
+    assert "<p>‘2027 연말정산’ 제목은 좋습니다.</p>" in h
+    assert "<p>상품 카드 앞에 가격을 적어 주세요.</p>" in h
+    assert "<p>① 표를 넣어 보세요.</p>" in h
+    assert "<p>짧게</p>" in h
+    assert "<p>김지혜님, 두 글 모두 좋습니다.</p>" in h
+    assert h.count("<strong>") == 5

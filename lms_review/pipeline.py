@@ -40,6 +40,9 @@ def save_outcome(rin: ReviewInput, out: ReviewOutcome, prompt: str) -> Path:
     base = REVIEW_DIR / f"{rin.submission.submission_id}"
     base.with_suffix(".txt").write_text(out.text_for_coach, encoding="utf-8")
     base.with_suffix(".prompt.txt").write_text(prompt, encoding="utf-8")
+    if out.feedback and out.feedback.message:
+        from .submit import to_lms_html
+        base.with_suffix(".html").write_text(to_lms_html(out.feedback.message), encoding="utf-8")
     meta = {
         "submission_id": rin.submission.submission_id,
         "reviewed_at": datetime.now(KST).isoformat(timespec="seconds"),
