@@ -160,13 +160,16 @@ powershell -ExecutionPolicy Bypass -File scripts\register_task.ps1 -Remove      
 
 | 바꾸고 싶은 것 | 파일 |
 |---|---|
+| 교안 기준(지수 대표님 강의, 가장 우선) | `guidelines\curriculum.md` |
 | 피드백 지침(유형별 기준, 금지 표현) | `guidelines\feedback_guideline.md` |
 | 분량, 섹션 제목, 금지어, 보류 사유 단어 | `guidelines\rules.json` |
 | 스타일 예시 | `guidelines\style_examples\*.txt` |
 | 형식 규칙(프롬프트), 자동 검사 | `lms_review\feedback.py` |
 | 글 유형 판정 단어 | `lms_review\post_type.py` |
 
-- 바꾼 뒤에는 `.venv\Scripts\python.exe -m pytest`로 테스트가 모두 통과하는지 확인하세요. 지금은 132개가 모두 통과합니다.
+- 바꾼 뒤에는 `.venv\Scripts\python.exe -m pytest`로 테스트가 모두 통과하는지 확인하세요. 지금은 140개가 모두 통과합니다.
+- 말투, 톤, 기준은 Claude 채팅창에 말로 요청해도 됩니다. 예: "마무리 인사를 더 따뜻하게 바꿔줘", "교안 2주차 내부링크 기준을 더 강하게 봐줘". 바꾼 내용은 개발 담당에게도 알려 주세요. 업데이트를 받을 때 겹치지 않게 하기 위해서입니다.
+- 강의 PPT가 바뀌면 새 PPT를 주고 "curriculum.md를 새 교안 기준으로 고쳐 줘"라고 요청하세요.
 - Claude Code에게 맡길 때는 이 폴더에서 열고 "HANDOFF.md와 CLAUDE.md를 읽고 ○○를 고쳐 줘"라고 하면 됩니다.
 
 ## 10. 보안 체크리스트

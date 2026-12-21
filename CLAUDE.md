@@ -28,6 +28,8 @@ python -m lms_review review --submission <id>            # 1건만
 - 판단 로직은 순수 함수로 두고 I/O는 가장자리(`lms_client.py`, `requests_fetch`, `claude_cli`)에만 둔다.
 - `post_type.py`: 글 유형 판정. 수강생 라벨 > 쇼핑커넥트 흔적 > 검색/홈판 점수(차 2 이상만 확정).
 - LMS 승인: `PUT challenges/rider-task-submission {id, status:"승인", manager_id, message(HTML)}`. `submit_and_approve`는 `AUTO_APPROVE`가 꺼져 있으면 예외. '승인' 외 상태는 보낼 수 없다.
+- 교안: `guidelines/curriculum.md`(16기 강의 PPT 정리)가 지침보다 우선. `load_guideline`이 지침 뒤에 붙인다. 교안과 어긋나는 조언 금지.
+- 서식: 발송본의 섹션 제목·2번 소제목·`[[굵게]]`·`{{밑줄}}`을 `to_lms_html`이 나연님 실제 HTML(h2+strong, strong, u)로 바꾼다.
 - 스타일: 나연님 실제 승인 피드백 기준(600~1,000자, 섹션 1·2·3, ①②③, 검색량 숫자 금지). 지침 문서의 2,000~3,000자 형식보다 `build_prompt`의 스타일 블록이 우선.
 
 ## Rules

@@ -16,6 +16,10 @@ from .post_type import judge_blog_post
 ROOT = Path(__file__).resolve().parents[1]
 RULES_FILE = ROOT / "guidelines" / "rules.json"
 GUIDELINE_FILE = ROOT / "guidelines" / "feedback_guideline.md"
+CURRICULUM_FILE = ROOT / "guidelines" / "curriculum.md"
+CURRICULUM_PRIORITY = ("## 교안 기준 (지수 대표님 강의, 최우선)\n"
+                       "아래 교안 기준이 이 지침과 일반 블로그 상식보다 우선한다. 교안과 어긋나거나 교안에 없는 방식을 권하지 않는다. "
+                       "지적과 제안은 해당 주차 교안의 기준·용어로 쓰고, 교안에 기준이 없는 부분은 지침을 따른다.\n")
 DIVIDER = "━━━━ 아래부터 복사해서 보내세요 ━━━━"
 SEND_NOW = "바로 발송 가능"
 HOMEFEED = "홈판형"
@@ -25,8 +29,13 @@ def load_rules(path: Path | None = None) -> dict:
     return json.loads(Path(path or RULES_FILE).read_text(encoding="utf-8"))
 
 
-def load_guideline(path: Path | None = None) -> str:
-    return Path(path or GUIDELINE_FILE).read_text(encoding="utf-8")
+def load_guideline(path: Path | None = None, curriculum: Path | None = None) -> str:
+    """피드백 지침 + 교안 기준(guidelines/curriculum.md). 교안 파일이 없으면 지침만."""
+    text = Path(path or GUIDELINE_FILE).read_text(encoding="utf-8")
+    cur = Path(curriculum or CURRICULUM_FILE)
+    if cur.exists():
+        text += "\n\n" + CURRICULUM_PRIORITY + "\n" + cur.read_text(encoding="utf-8")
+    return text
 
 
 def load_style_examples(rules: dict) -> list[str]:
@@ -147,6 +156,8 @@ QUOTE_RE = re.compile(r"[「'“\"]([^「」'“”\"\n]+)[」'”\"]")
 # 문장 속 빈칸처럼 쓰인 괄호: "(직접 느낀 수압) 같은", "(…상황)을"
 SUGGESTION_RE = re.compile(r"‘([^‘’\n]+)’")
 VAGUE_SUGGESTION_RE = re.compile(r"총정리|정리|흐름|완벽\s?가이드|A\s?to\s?Z|모든\s?것", re.I)
+# ‘총정리’를 빼고 / ‘정리’ 대신 처럼 빼라고 가리키는 인용은 제안 문구가 아니다
+REMOVAL_AFTER_RE = re.compile(r"^\s*(?:을|를|은|는|이|가|라는\s*말을|이라는\s*말을)?\s*(?:빼|지우|삭제|없애|대신)")
 PLACEHOLDER_PAREN_RE = re.compile(r"(?:(?<=\s)|^)\([^()\n]*[가-힣][^()\n]*\)\s?(?:을|를|이|가|은|는|도|과|와|으로|로|같은|처럼|이라고|라고)(?![가-힣])")
 NUM_RE = re.compile(r"\d[\d,]*")
 QUESTION_HINT = re.compile(r"\?|？|궁금|알고 ?싶|(까요|나요|가요|되나요|있나요|습니까|할지|일지)\s*$")
@@ -282,7 +293,10 @@ def run_gate(fb: Feedback, rin: ReviewInput, rules: dict) -> GateResult:
         if "대표 사진" not in msg:
             reasons.append("homefeed_photo_missing")
 
-    for sug in SUGGESTION_RE.findall(msg):
+    for sm in SUGGESTION_RE.finditer(msg):
+        sug = sm.group(1)
+        if REMOVAL_AFTER_RE.match(msg[sm.end():sm.end() + 12]):
+            continue
         if VAGUE_SUGGESTION_RE.search(sug):
             reasons.append("vague_suggestion")
             details.append(f"제안 문구에 목적이 안 보이는 말(총정리·정리·흐름 등)이 있다 — 비교형·행동유도형 등 목적이 보이게 다시 쓸 것: ‘{sug}’")
@@ -421,10 +435,12 @@ def build_prompt(rin: ReviewInput, guideline: str, rules: dict, retry_reasons=()
 - 'AI'는 'AI가 정리했어도 발행 전 공식 안내를 확인해 주세요'처럼 발행 전 확인이나 AI 활용 표시 안내에만 쓴다.
 {"- 홈판형 글이 있다: 도입(첫 부분)과 대표 사진에 대해 각각 한 문장씩 꼭 말할 것." if homefeed else ""}
 - 글마다 '유형 판정'을 따르고 그 유형의 기준으로만 평가한다. '판단 보류'면 본문을 보고 정하고, 코치 메모 '글 유형'에 근거를 짧게 적는다.
-  · 검색형: 제목 키워드가 검색 의도와 맞는지, 첫 부분에 바로 답이 있는지, 소제목으로 답을 찾기 쉬운지.
-  · 홈판형: 제목에 상황·감정·궁금증이 보이는지, 첫 3~4줄이 장면으로 시작하는지, 대표 사진, 댓글을 부르는 마무리. 검색 키워드·검색량 잣대로 평가하지 말 것.
-  · 쇼핑커넥트형: 수수료 안내, 누구에게 필요한 상품인지, 직접 써 본 경험, 상품 카드 위치.
-- 제목·문구를 제안할 때는 목적을 하나 정해 그 목적이 바로 보이게 쓴다. 검색형은 비교형(‘A와 B, 무엇이 다를까’)·문제해결형·행동유도형(‘신청 전 꼭 확인할 3가지’), 홈판형은 공감형·궁금증형·경험형, 쇼핑커넥트형은 추천대상형·비교형·행동유도형 중에서 고른다. ‘총정리’, ‘정리’, ‘흐름’, ‘완벽 가이드’처럼 목적이 안 보이는 말은 제안에 넣지 말 것.
+  · 검색형: 메인키워드가 제목 앞쪽에 있는지(메인키워드+서브키워드+후킹문구), 검색하는 사람이 있는 키워드인지(근거표의 검색량을 보되 숫자는 쓰지 말 것), 도입부에 결론이 먼저 있는지, 소제목으로 답을 찾기 쉬운지, 내부링크(함께 보면 좋은 글).
+  · 홈판형: 소재의 시의성(지금 올릴 이유), 제목이 사실에 2차 해석(결과+감정+궁금증)을 붙였는지, 첫 화면에서 무슨 이야기인지 바로 보이는지, 대표 사진(썸네일), 사실 확인과 사진 저작권, 댓글을 부르는 마무리. 검색 키워드·검색량 잣대로 평가하지 말 것.
+  · 쇼핑커넥트형: 반드시 검색형으로 썼는지, 공정위 안내(상단 이미지 또는 네이버 자동 안내), 누구에게 필요한 상품인지, 비교·장단점, 직접 써 본 경험, 상품 카드 위치(10개 이하, 관련 상품만).
+- 제목·문구를 제안할 때는 목적을 하나 정해 그 목적이 바로 보이게 쓴다. 검색형은 비교형(‘A와 B, 무엇이 다를까’)·문제해결형·행동유도형(‘신청 전 꼭 확인할 3가지’), 홈판형은 반전형·의외성형·변화형·공감형(교안, 결과+감정+궁금증의 2차 해석), 쇼핑커넥트형은 추천대상형·비교형·행동유도형 중에서 고른다. ‘총정리’, ‘정리’, ‘흐름’, ‘완벽 가이드’처럼 목적이 안 보이는 말은 제안에 넣지 말 것.
+- 교안 기준을 모두 나열하지 말고, 이 글에서 가장 중요한 것 2~3개만 골라 짚는다(분량 한도 유지).
+- 지적과 제안은 위 '교안 기준'의 기준과 용어(예: 메인키워드·서브키워드·후킹문구, 도입부 결론 먼저, 내부링크, 2차 해석)로 쓰고, 교안과 다른 방법을 권하지 않는다. 교안 출처 표기(슬라이드 번호)는 쓰지 않는다.
 - 칭찬도 '흐름이 좋다', '잘 정리했다'처럼 뭉뚱그리지 말고 무엇이 어떻게 좋은지 구체적으로 쓴다.
 - 쇼핑커넥트 글은 '네이버 자동 안내(글 맨 위)'가 있으면 수수료 안내가 된 것으로 본다.
 - 발송본 분량: 빈 줄을 뺀 글자 수 {lo}~{hi}자. 목표 분량 약 {target}자(나연님 실제 피드백 길이).

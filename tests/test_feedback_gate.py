@@ -421,3 +421,25 @@ def test_t27_emphasis_markup_ok_and_stripped():
 def test_t27_emphasis_markup_bad(bad):
     g = gate(fb_text(extra=bad + "\n"))
     assert not g.passed and "emphasis_markup" in g.reasons
+
+
+# ---------- T28 교안 기준을 지침에 붙이고 최우선으로 둔다 ----------
+def test_t28_curriculum_loaded_with_priority(tmp_path):
+    from lms_review.feedback import load_guideline
+    g = tmp_path / "g.md"; g.write_text("지침 본문", encoding="utf-8")
+    c = tmp_path / "c.md"; c.write_text("# 2주차\n- 제목 앞쪽에 메인 키워드 (슬라이드 12)", encoding="utf-8")
+    text = load_guideline(g, c)
+    assert text.startswith("지침 본문")
+    assert "교안 기준" in text and "최우선" in text and "어긋나" in text
+    assert "제목 앞쪽에 메인 키워드 (슬라이드 12)" in text
+    assert load_guideline(g, tmp_path / "none.md") == "지침 본문"
+
+
+# ---------- T29 교안 반영 후 오탐 (실측 2026-12-21: 7551, 7596) ----------
+def test_t29_ai_image_allowed_and_removal_quote_not_suggestion():
+    assert gate(fb_text(extra="대표 사진은 직접 찍은 사진이나 AI 이미지로 바꿔 주세요.\n")).passed
+    assert gate(fb_text(extra="제목은 ‘총정리’를 빼고 ‘무료 발급, 신청 전 확인할 3가지’로 바꿔 보세요.\n")).passed
+    g = gate(fb_text(extra="제목을 ‘자격득실 총정리’로 바꿔 보세요.\n"))
+    assert not g.passed and "vague_suggestion" in g.reasons
+    g2 = gate(fb_text(extra="AI가 판단하기로는 좋습니다.\n"))
+    assert not g2.passed and "ai_mention" in g2.reasons
