@@ -156,6 +156,22 @@ _NOT_SUBHEADING_RE = re.compile(r"^\s*[①-⑨\-•·'‘“\"(]|[.!?…。:：]
 SUBHEADING_MAX = 30
 
 
+_BOLD = re.compile(r"\[\[([^\[\]\n{}]+?)\]\]")
+_UNDER = re.compile(r"\{\{([^{}\n\[\]]+?)\}\}")
+
+
+def _strip_marks(s: str) -> str:
+    return _UNDER.sub(r"\1", _BOLD.sub(r"\1", s))
+
+
+def _inline_marks(esc: str) -> str:
+    """[[굵게]] → <strong>, {{밑줄}} → <u>. 짝이 안 맞는 표시는 지운다."""
+    out = _UNDER.sub(r"<u>\1</u>", _BOLD.sub(r"<strong>\1</strong>", esc))
+    for t in ("[[", "]]", "{{", "}}"):
+        out = out.replace(t, "")
+    return out
+
+
 def _is_subheading(s: str) -> bool:
     t = s.strip()
     return 0 < len(t) <= SUBHEADING_MAX and not _NOT_SUBHEADING_RE.search(t)
@@ -167,16 +183,17 @@ def to_lms_html(text: str) -> str:
     section = 0
     for line in lines:
         s = line.rstrip()
-        esc = html.escape(s.strip(), quote=False)
+        bare = _strip_marks(s).strip()
+        esc = html.escape(bare, quote=False)
         if not s.strip():
             parts.append("<p>&nbsp;</p>")
         elif SECTION_TITLE_RE.match(s):
             section = int(s.strip()[0])
             parts.append(f"<h2><strong>{esc}</strong></h2>")
-        elif section == 2 and _is_subheading(s):
+        elif section == 2 and _is_subheading(bare):
             parts.append(f"<p><strong>{esc}</strong></p>")
         else:
-            parts.append(f"<p>{html.escape(s, quote=False)}</p>")
+            parts.append(f"<p>{_inline_marks(html.escape(s, quote=False))}</p>")
     return "".join(parts)
 
 

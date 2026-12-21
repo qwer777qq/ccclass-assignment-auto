@@ -186,10 +186,44 @@ def _allowed_numbers(rin: ReviewInput) -> set[int]:
     return nums
 
 
+# ---------- 강조 표시 (순수) ----------
+# 나연님 실제 피드백: 1건에 본문 굵게 약 3개, 밑줄 약 1개(72건 실측). 발송본에는 [[굵게]], {{밑줄}}로 표시하고
+# LMS HTML에서 <strong>, <u>로 바꾼다. 코치용 글(.txt)과 검사에는 표시를 뺀 글을 쓴다.
+BOLD_RE = re.compile(r"\[\[([^\[\]\n{}]+?)\]\]")
+UNDERLINE_RE = re.compile(r"\{\{([^{}\n\[\]]+?)\}\}")
+EMPH_MAX_BOLD = 5
+EMPH_MAX_UNDERLINE = 2
+EMPH_MAX_LEN = 25
+
+
+def plain_message(msg: str) -> str:
+    return UNDERLINE_RE.sub(r"\1", BOLD_RE.sub(r"\1", msg or ""))
+
+
+def emphasis_problems(msg: str) -> list[str]:
+    bolds, unders = BOLD_RE.findall(msg or ""), UNDERLINE_RE.findall(msg or "")
+    rest = UNDERLINE_RE.sub("", BOLD_RE.sub("", msg or ""))
+    out = []
+    if any(t in rest for t in ("[[", "]]", "{{", "}}")):
+        out.append("강조 표시 [[ ]] 또는 {{ }}가 짝이 맞지 않는다. 여는 표시와 닫는 표시를 한 줄 안에서 짝지을 것")
+    if len(bolds) > EMPH_MAX_BOLD:
+        out.append(f"굵게 [[ ]]가 {len(bolds)}개다. {EMPH_MAX_BOLD}개 이하로 줄일 것")
+    if len(unders) > EMPH_MAX_UNDERLINE:
+        out.append(f"밑줄 {{{{ }}}}이 {len(unders)}개다. {EMPH_MAX_UNDERLINE}개 이하로 줄일 것")
+    for t in bolds + unders:
+        if len(t) > EMPH_MAX_LEN:
+            out.append(f"강조 구절이 너무 길다({len(t)}자): {t} — {EMPH_MAX_LEN}자 이하 핵심 구절만 감쌀 것")
+    return out
+
+
 def run_gate(fb: Feedback, rin: ReviewInput, rules: dict) -> GateResult:
     reasons: list[str] = []
     details: list[str] = []
-    msg = fb.message
+    emph = emphasis_problems(fb.message)
+    if emph:
+        reasons.append("emphasis_markup")
+        details.extend(emph)
+    msg = plain_message(fb.message)
     if not fb.parse_ok:
         reasons.append("parse_failed")
     if re.search(r"아래부터 복사해서 보내세요|\[코치 메모\]|^\s*(발송 판정|확인할 것|질문 답변)\s*[:：]", msg, re.M):
@@ -395,6 +429,7 @@ def build_prompt(rin: ReviewInput, guideline: str, rules: dict, retry_reasons=()
 - 쇼핑커넥트 글은 '네이버 자동 안내(글 맨 위)'가 있으면 수수료 안내가 된 것으로 본다.
 - 발송본 분량: 빈 줄을 뺀 글자 수 {lo}~{hi}자. 목표 분량 약 {target}자(나연님 실제 피드백 길이).
 - 별표(**), 우물정(#), 표(|), 인용 기호(>), 이모지 섹션 제목 금지.
+- 강조(나연님 실제 피드백처럼): 2번 섹션 문단마다 가장 중요한 구절 하나를 [[ ]]로 감싼다(굵게, 전체 2~5개). 꼭 해야 할 행동 하나를 {{ }}로 감싼다(밑줄, 0~2개). 한 구절은 25자 이하. 소제목·섹션 제목·‘ ’ 인용 안에는 쓰지 않는다. 예: 검색형은 [[환급금 조회 방법]]을 중심으로 구성하셨습니다. 앞부분에 {{조회 시기별 확인 방법}}을 두세 줄로 요약해 주세요.
 - 사진은 볼 수 없다. 사진 내용을 평가하지 말고 필요하면 코치 메모 '확인할 것'에만 적는다. 사진을 보지 못한 것만으로 '확인 후 발송'으로 정하지 말 것(홈판형 글은 대표 사진이 핵심이므로 예외).
 - 수강생은 블로그를 여러 개 운영할 수 있다. 블로그 주소가 서로 다른 것만으로 '확인 후 발송'으로 정하지 말 것.
 - '확인 후 발송'은 코치가 실제로 확인해야 바뀌는 사안(노출 급감 호소, 불러오지 못한 글, 링크 종류 판단 불가 등)에만 쓴다.
@@ -443,7 +478,7 @@ def compose_for_coach(fb: Feedback, disposition: str, gate: GateResult, holds, r
              f"확인할 것: {' / '.join(checks) if checks else '없음'}"]
     if disposition == "hold":
         memo.append(rules["hold_banner"])
-    return "\n".join(memo) + f"\n\n{DIVIDER}\n\n" + fb.message
+    return "\n".join(memo) + f"\n\n{DIVIDER}\n\n" + plain_message(fb.message)
 
 
 def review_submission(rin: ReviewInput, llm, rules: dict, guideline: str, max_retries: int = 2) -> ReviewOutcome:

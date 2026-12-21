@@ -401,3 +401,23 @@ def test_t26_prompt_has_purpose_rules():
     from lms_review.feedback import build_prompt, load_rules
     p = build_prompt(make_input(), "지침", RULES)
     assert "비교형" in p and "행동유도형" in p and "유형 판정:" in p
+
+
+# ---------- T27 강조 표시 [[굵게]] {{밑줄}} ----------
+def test_t27_emphasis_markup_ok_and_stripped():
+    from lms_review.feedback import plain_message, emphasis_problems
+    m = "검색형은 [[환급금 조회 방법]]을 중심으로, {{조회 시기별 확인 방법}}을 요약해 주세요."
+    assert plain_message(m) == "검색형은 환급금 조회 방법을 중심으로, 조회 시기별 확인 방법을 요약해 주세요."
+    assert emphasis_problems(m) == []
+    assert gate(fb_text(extra="[[핵심 구절]]을 지켜 주세요.\n")).passed
+
+
+@pytest.mark.parametrize("bad", [
+    "[[짝이 안 맞음 강조를 썼습니다.",
+    "[[" + "가" * 26 + "]] 너무 긴 강조입니다.",
+    " ".join(f"[[강조{i}]]" for i in range(6)) + " 입니다.",
+    "{{밑줄1}} {{밑줄2}} {{밑줄3}} 입니다.",
+])
+def test_t27_emphasis_markup_bad(bad):
+    g = gate(fb_text(extra=bad + "\n"))
+    assert not g.passed and "emphasis_markup" in g.reasons

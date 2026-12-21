@@ -267,3 +267,11 @@ def test_t20_coach_formatting():
     assert "<p>짧게</p>" in h
     assert "<p>김지혜님, 두 글 모두 좋습니다.</p>" in h
     assert h.count("<strong>") == 5
+
+
+# T20-2 — 본문 강조 [[ ]] → strong, {{ }} → u, 이스케이프 유지
+def test_t20_inline_emphasis():
+    h = S.to_lms_html("1. 총평 및 현재 상태 진단\n검색형은 [[환급금 조회 <방법>]]을, {{표를 먼저}} 두세요. [[짝없음")
+    assert "<p>검색형은 <strong>환급금 조회 &lt;방법&gt;</strong>을, <u>표를 먼저</u> 두세요. 짝없음</p>" in h
+    h2 = S.to_lms_html("2. 핵심 부문별 상세 진단\n[[검색형: 제목]]")
+    assert "<p><strong>검색형: 제목</strong></p>" in h2

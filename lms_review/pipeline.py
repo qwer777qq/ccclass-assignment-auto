@@ -11,7 +11,7 @@ from .blog import (BlogPost, fetch_blog_post, playwright_fetch, requests_fetch, 
                    resolve_short_links)
 from .collect import collect_pending
 from .config import load_lms_config
-from .feedback import PostResult, ReviewInput, ReviewOutcome, build_prompt, load_guideline, load_rules, review_submission
+from .feedback import PostResult, ReviewInput, ReviewOutcome, build_prompt, load_guideline, load_rules, review_submission, plain_message
 from .keywords import extract_keyword_candidates
 from .lms_client import LmsClient
 from .llm import claude_cli
@@ -54,7 +54,7 @@ def save_outcome(rin: ReviewInput, out: ReviewOutcome, prompt: str) -> Path:
         "posts": [{"url": p.link.url, "type_hint": p.link.type_hint, "result": type(p.result).__name__,
                    "reason": getattr(p.result, "reason", None)} for p in rin.posts],
         "evidence": {u: ev.to_dict() for u, ev in rin.evidence.items()},
-        "message_chars": len(out.feedback.message) if out.feedback else 0,
+        "message_chars": len(plain_message(out.feedback.message)) if out.feedback else 0,
     }
     base.with_suffix(".json").write_text(json.dumps(meta, ensure_ascii=False, indent=1), encoding="utf-8")
     return base
