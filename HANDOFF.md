@@ -20,7 +20,7 @@ LMS의 검토대기 블로그 과제를 모아, 코치 피드백 초안을 대�
 
 ## 2. 처음 한 번만: 설치
 
-필요한 것은 Windows PC, Git, 대표님 계정으로 로그인한 **Claude Code**입니다. Python은 없으면 셋업 중에 설치합니다. 비공개 저장소라서 먼저 GitHub 초대를 수락해야 합니다.
+필요한 것은 Windows PC, Git, 대표님 계정으로 로그인한 **Claude Code**입니다. Python은 없으면 셋업 중에 설치합니다. 저장소는 공개라서 GitHub 계정 없이도 내려받을 수 있습니다.
 
 ### 가장 쉬운 방법: Claude에게 맡기기
 
@@ -29,7 +29,7 @@ Claude Code를 열고 아래 문장을 그대로 붙여 넣으세요.
 > https://github.com/qwer777qq/ccclass-assignment-auto 저장소를 내 문서 폴더에 git clone 해줘. 그 폴더의 CLAUDE.md와 .claude/skills/setup/SKILL.md를 읽고 순서대로 셋업을 끝까지 진행해줘. 비밀번호와 API 키는 채팅으로 묻지 말고 입력 창을 열어줘.
 
 대표님이 직접 하실 일은 두 가지입니다.
-1. GitHub 로그인 창이 뜨면 로그인합니다.
+1. Git이나 Python 설치를 묻는 창이 뜨면 허용합니다.
 2. 검은색 입력 창이 뜨면 LMS 아이디와 비밀번호, API 키를 넣습니다. 비밀번호와 키는 화면에 보이지 않는 것이 정상입니다. 없는 키는 Enter로 넘깁니다.
 
 셋업이 끝난 뒤에는 이 폴더에서 Claude Code를 열고 **"검토대기 과제 검사해줘"** 라고 하시면 됩니다.
